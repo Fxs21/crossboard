@@ -1,0 +1,8 @@
+.vscode/
+.cache/
+build/
+managed_components
+.codex
+tmp/
+sdkconfig
+test/*/dependencies.lock
