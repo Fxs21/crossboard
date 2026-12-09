@@ -261,7 +261,7 @@ struct bsp_display_s {
     bsp_lvgl_port_t port;
 };
 
-static const bsp_display_info_t s_info = {
+static const bsp_display_desc_t s_info = {
     .present = true,
     .width = AURAS3_LCD_WIDTH,
     .height = AURAS3_LCD_HEIGHT,
@@ -410,9 +410,8 @@ esp_err_t bsp_display_close(bsp_display_handle_t handle)
     return ret;
 }
 
-const bsp_display_info_t *bsp_display_get_info(bsp_display_handle_t handle)
+const bsp_display_desc_t *bsp_display_get_desc(void)
 {
-    (void)handle;
     return &s_info;
 }
 

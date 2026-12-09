@@ -40,6 +40,12 @@ static void lock_give(void)
     (void)xSemaphoreGive(s_lock);
 }
 
+static void release_lines(const bsp_i2c_bus_config_t *cfg)
+{
+    (void)gpio_reset_pin(cfg->sda);
+    (void)gpio_reset_pin(cfg->scl);
+}
+
 static esp_err_t prepare_lines(const bsp_i2c_bus_config_t *cfg)
 {
     const int half_period_us = 5;
@@ -51,29 +57,35 @@ static esp_err_t prepare_lines(const bsp_i2c_bus_config_t *cfg)
         .intr_type = GPIO_INTR_DISABLE,
     };
     ESP_RETURN_ON_ERROR(gpio_config(&io_cfg), TAG, "config recovery gpio failed");
-    ESP_RETURN_ON_ERROR(gpio_set_level(cfg->scl, 0), TAG, "drive scl low failed");
-    ESP_RETURN_ON_ERROR(gpio_set_level(cfg->sda, 1), TAG, "release sda failed");
+
+    esp_err_t ret = ESP_OK;
+
+    ESP_GOTO_ON_ERROR(gpio_set_level(cfg->scl, 0), out, TAG, "drive scl low failed");
+    ESP_GOTO_ON_ERROR(gpio_set_level(cfg->sda, 1), out, TAG, "release sda failed");
     esp_rom_delay_us(half_period_us);
 
     int i = 0;
     while (!gpio_get_level(cfg->sda) && (i++ < 9)) {
-        ESP_RETURN_ON_ERROR(gpio_set_level(cfg->scl, 1), TAG, "release scl pulse failed");
+        ESP_GOTO_ON_ERROR(gpio_set_level(cfg->scl, 1), out, TAG, "release scl pulse failed");
         esp_rom_delay_us(half_period_us);
-        ESP_RETURN_ON_ERROR(gpio_set_level(cfg->scl, 0), TAG, "drive scl pulse low failed");
+        ESP_GOTO_ON_ERROR(gpio_set_level(cfg->scl, 0), out, TAG, "drive scl pulse low failed");
         esp_rom_delay_us(half_period_us);
     }
 
-    ESP_RETURN_ON_ERROR(gpio_set_level(cfg->sda, 0), TAG, "drive sda low failed");
-    ESP_RETURN_ON_ERROR(gpio_set_level(cfg->scl, 1), TAG, "release scl failed");
+    ESP_GOTO_ON_ERROR(gpio_set_level(cfg->sda, 0), out, TAG, "drive sda low failed");
+    ESP_GOTO_ON_ERROR(gpio_set_level(cfg->scl, 1), out, TAG, "release scl failed");
     esp_rom_delay_us(half_period_us);
-    ESP_RETURN_ON_ERROR(gpio_set_level(cfg->sda, 1), TAG, "release sda failed");
+    ESP_GOTO_ON_ERROR(gpio_set_level(cfg->sda, 1), out, TAG, "release sda failed");
     esp_rom_delay_us(half_period_us);
 
     if (gpio_get_level(cfg->sda) == 0 || gpio_get_level(cfg->scl) == 0) {
         ESP_LOGW(TAG, "manual clear failed");
-        return ESP_ERR_TIMEOUT;
+        ret = ESP_ERR_TIMEOUT;
     }
-    return ESP_OK;
+
+out:
+    release_lines(cfg);
+    return ret;
 }
 
 esp_err_t bsp_i2c_acquire(i2c_master_bus_handle_t *bus_out)

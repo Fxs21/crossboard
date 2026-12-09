@@ -158,7 +158,7 @@ struct bsp_display_s {
 |------|------|
 | `bsp_display_open()` | 初始化和配置 panel, 检查 `!s_display_open` |
 | `bsp_display_close()` | 检查 `handle->port.lv_display == NULL`, 释放资源 |
-| `bsp_display_get_info()` | 返回 `bsp_display_info_t`, handle 参数仅用于类型安全,可传入 NULL |
+| `bsp_display_get_desc()` | 无参, 返回 `bsp_display_desc_t`, 与其他外设的 `get_desc()` 一致 |
 | `bsp_display_set_done_cb()` | 通过 panel driver 注册 transfer done callback |
 | `bsp_display_write()` | 校验参数后写入 native pixel data |
 | `bsp_display_port_lvgl_open()` | 内部 LVGL port 初始化, 设置 flush callback |

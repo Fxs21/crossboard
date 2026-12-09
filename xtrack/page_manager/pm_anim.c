@@ -201,6 +201,21 @@ static bool pm_get_anim_attr(load_anim_t type, lv_coord_t hor, lv_coord_t ver,
     }
 }
 
+static void pm_set_x(void *var, int32_t v)
+{
+    lv_obj_set_x((lv_obj_t *)var, v);
+}
+
+static void pm_set_y(void *var, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)var, v);
+}
+
+static void pm_set_opa(void *var, int32_t v)
+{
+    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)v, LV_PART_MAIN);
+}
+
 static void on_anim_finish(lv_anim_t *a)
 {
     page_t *page       = (page_t *)lv_anim_get_user_data(a);
@@ -310,9 +325,9 @@ void pm_anim_start(page_t *page)
     /* Actually animate */
     lv_anim_exec_xcb_t setter;
     if (attr.is_slide) {
-        setter = (lv_anim_exec_xcb_t)(attr.is_hor ? lv_obj_set_x : lv_obj_set_y);
+        setter = attr.is_hor ? pm_set_x : pm_set_y;
     } else {
-        setter = (lv_anim_exec_xcb_t)lv_obj_set_style_opa;
+        setter = pm_set_opa;
     }
 
     /* Set initial position */

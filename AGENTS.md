@@ -50,14 +50,16 @@
 
 ## 6. 验证原则
 
-- 每个模块一个独立 `test/<module>` 自检 app;判据只有 `SELFTEST` 汇总行,人工项按 `SELFTEST human` 记录,模块在该板上不存在时输出 `SKIP`.
+- 每个模块一个独立 `examples/<module>` 示例, 演示 public API 的用法;示例不做断言、不判 PASS/FAIL.
+- 示例必须按 `desc->present` 做运行态分支, 板子上没有该外设时打印一行说明并返回, 不要硬 open.
+- 需要自动化判据的场景另写验证程序, 不要往示例里加断言; 验收结论以 truth table 里的记录为准.
 - shell 只保留调试能力 (信息查询,寄存器/总线读写),不承担硬件验收,也不作为任何模块的通过判据.
-- test_app 只依赖公开 BSP API,不 include board port 或私有 driver 头文件.
+- 示例只依赖公开 BSP API,不 include board port 或私有 driver 头文件.
 - 自动化优先验证可构建,可运行的最小路径;需要人工动作的测试应在日志中明确提示.
 - 无法自动验证的项必须标注并写明缺什么条件才能验证: 硬件事实类写入对应 truth table,未确认项标 `待真机确认` 或列入 `待裁决项`;验证进度类写入 `docs/bsp/status.md` 的 `## 下一步`.
 - 调试日志可以临时增加,但必须服务于明确假设;得出结论并修复后,应删除或降级临时日志.
 - 构建 ESP-IDF 工程前使用 `source ~/esp/esp-idf/export.sh`.
-- 项目构建命令优先使用 `idf.py build`;test_app 的构建目录统一为 `build/`,不要自造其他目录名.
+- 项目构建命令优先使用 `idf.py build`;示例通过 `examples/build.sh` 构建, 构建目录统一为 `build/`,不要自造其他目录名.
 - 修改代码或文档后, 如果改动涉及 BSP, API, 文档或依赖, 应运行 `tools/check.sh`.
 - 如果用户明确要求构建验证, 或明确允许 build, 再运行 `CHECK_BUILD=1 tools/check.sh`.
 - 修改 `xtrack/` 或 `sim/` 后, 除 `tools/check.sh` 外应跑 `CHECK_SIM=1 tools/check.sh` 验证 PC 模拟器构建;改动 App 源码或 BSP 时还要确认 root 工程 `idf.py build` 通过.

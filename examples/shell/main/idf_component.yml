@@ -1,0 +1,6 @@
+# shell example 打开 CONFIG_BSP_ENABLE_CAMERA, 所以 BSP 会链接
+# esp32-camera. 组件管理器在 configure 阶段解析依赖, 拿不到 Kconfig
+# 的值, 必须在 manifest 里显式声明.
+dependencies:
+  espressif/esp32-camera:
+    version: '*'

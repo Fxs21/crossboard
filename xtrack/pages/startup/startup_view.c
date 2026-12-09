@@ -7,6 +7,16 @@
 
 #define COLOR_ORANGE lv_color_hex(0xff931e)
 
+static void anim_set_width(void *var, int32_t v)
+{
+    lv_obj_set_width((lv_obj_t *)var, v);
+}
+
+static void anim_set_y(void *var, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)var, v);
+}
+
 void startup_view_create(startup_view_t *view, lv_obj_t *root)
 {
     /* Centered container: 110 x 50, orange bottom border, no scroll */
@@ -38,7 +48,7 @@ void startup_view_create(startup_view_t *view, lv_obj_t *root)
     lv_anim_t a_cont;
     lv_anim_init(&a_cont);
     lv_anim_set_var(&a_cont, view->cont);
-    lv_anim_set_exec_cb(&a_cont, (lv_anim_exec_xcb_t)lv_obj_set_width);
+    lv_anim_set_exec_cb(&a_cont, anim_set_width);
     lv_anim_set_values(&a_cont, 0, lv_obj_get_style_width(view->cont, 0));
     lv_anim_set_time(&a_cont, 500);
     lv_anim_set_path_cb(&a_cont, lv_anim_path_ease_out);
@@ -48,7 +58,7 @@ void startup_view_create(startup_view_t *view, lv_obj_t *root)
     lv_anim_t a_label;
     lv_anim_init(&a_label);
     lv_anim_set_var(&a_label, view->label_logo);
-    lv_anim_set_exec_cb(&a_label, (lv_anim_exec_xcb_t)lv_obj_set_y);
+    lv_anim_set_exec_cb(&a_label, anim_set_y);
     lv_anim_set_values(&a_label, lv_obj_get_style_height(view->cont, 0),
                        y_center);
     lv_anim_set_time(&a_label, 500);

@@ -31,7 +31,7 @@ struct bsp_display_s {
     bool ioexp_acquired;
 };
 
-static const bsp_display_info_t s_info = {
+static const bsp_display_desc_t s_info = {
     .present = true,
     .width = DOERS3_LCD_WIDTH,
     .height = DOERS3_LCD_HEIGHT,
@@ -226,9 +226,8 @@ esp_err_t bsp_display_close(bsp_display_handle_t handle)
     return first_err;
 }
 
-const bsp_display_info_t *bsp_display_get_info(bsp_display_handle_t handle)
+const bsp_display_desc_t *bsp_display_get_desc(void)
 {
-    (void)handle;
     return &s_info;
 }
 

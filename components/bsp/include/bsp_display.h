@@ -19,14 +19,14 @@ typedef struct {
     uint16_t width;
     uint16_t height;
     uint8_t bits_per_pixel;
-} bsp_display_info_t;
+} bsp_display_desc_t;
 
 typedef bool (*bsp_display_transfer_done_cb_t)(void *user_ctx);
 
 // On failure, *handle_out is set to NULL after handle_out is validated.
 esp_err_t bsp_display_open(bsp_display_handle_t *handle_out);
 esp_err_t bsp_display_close(bsp_display_handle_t handle);
-const bsp_display_info_t *bsp_display_get_info(bsp_display_handle_t handle);
+const bsp_display_desc_t *bsp_display_get_desc(void);
 
 esp_err_t bsp_display_set_done_cb(bsp_display_handle_t handle,
                                   bsp_display_transfer_done_cb_t cb,

@@ -63,7 +63,7 @@ esp_err_t bsp_ui_open(bsp_ui_handle_t *handle_out)
 
     // UI owns the native display handle, so bsp_display_open() and bsp_ui_open() stay mutually exclusive.
     ESP_GOTO_ON_ERROR(bsp_display_open(&handle->display), err, BSP_UI_TAG, "display open failed");
-    const bsp_display_info_t *screen_info = bsp_display_get_info(handle->display);
+    const bsp_display_desc_t *screen_info = bsp_display_get_desc();
     ESP_GOTO_ON_FALSE(screen_info != NULL && screen_info->present,
                       ESP_ERR_NOT_SUPPORTED, err, BSP_UI_TAG, "screen not present");
     ESP_GOTO_ON_ERROR(bsp_display_port_lvgl_open(handle->display, &handle->lv_display),

@@ -26,11 +26,11 @@
 
 当前内置诊断命令:
 
-- `i2c scan` / `i2c_scan`: 扫描 BSP 默认 I2C bus 的 7-bit 地址; 固定使用 board 默认总线, 不接受自定义 pin
+- `i2c_scan`: 扫描 BSP 默认 I2C bus 的 7-bit 地址; 固定使用 board 默认总线, 不接受自定义 pin
 
 当前可选 BSP 调试命令:
 
-- `bsp info` / `bsp desc`: 打印 board 和各外设 desc 的 `present` 摘要, 当前含 touch/backlight/imu/gnss/sdcard/audio/pmu/camera/rtc; display 无 desc 不列出, 复杂外设的详细验证由自身 `test_app` 负责
+- `bsp_info`: 表格形式打印 board 名和各外设的 `present`, 含 display/touch/backlight/key/imu/gnss/sdcard/audio/pmu/camera/rtc; `detail` 列给出该模块最值得看一眼的字段 (分辨率, 触摸范围, 音频率等). display 与其它外设一致, 走 `bsp_display_get_desc()`. camera 的 present 由 `CONFIG_BSP_ENABLE_CAMERA` 决定, 未开时输出会写明原因. 复杂外设的详细验证由自身 example 负责
 - `imu read [count]`: 打开 IMU, 连续读取 `count` 次数据 (`data_ready` 轮询), 然后关闭; count 默认 1
 - `touch read`: 打开 touch, 读取一次触点, 然后关闭
 - `gnss read [count] [timeout_ms]`: 打开 GNSS, 连续读取 `count` 条 NMEA 语句 (`timeout_ms` 单次超时), 然后关闭; count 默认 1, 最大 100
@@ -83,7 +83,7 @@ void app_main(void)
 ```
 
 可直接参考可运行示例: `test/shell/main/test_shell.c`.
-该示例打印当前编译进来的 BSP board 名称, 注册 `/sdcard` 路径后从 `/` 启动 shell; SD 卡在运行 `sd mount` 时挂载, 未插卡不影响 `i2c scan` 等其它命令.
+该示例打印当前编译进来的 BSP board 名称, 注册 `/sdcard` 路径后从 `/` 启动 shell; SD 卡在运行 `sd mount` 时挂载, 未插卡不影响 `i2c_scan` 等其它命令.
 
 ### 多板型配套运行
 
@@ -98,7 +98,7 @@ cd test
 
 `bsp.sh` 为每个 app 生成 app-local `sdkconfig` 和 `build/`, 并在切换 board 时自动清理两者, 不需要手工删除旧配置. AuraS3 通过板载 USB 直连时, 它会额外写入 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`, 让 `esp_console` REPL 走 USB Serial/JTAG 控制台.
 
-启动后可先看日志里的 BSP board 名称, 再执行 `bsp info` / `i2c scan` 交叉确认.
+启动后可先看日志里的 BSP board 名称, 再执行 `bsp_info` / `i2c_scan` 交叉确认.
 
 ## 5. 设计边界
 

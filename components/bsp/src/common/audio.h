@@ -19,7 +19,7 @@ extern "C" {
 typedef struct bsp_audio_common bsp_audio_common_t;
 
 typedef struct {
-    i2s_port_t port;
+    int        port;
     gpio_num_t mclk;
     gpio_num_t bclk;
     gpio_num_t ws;

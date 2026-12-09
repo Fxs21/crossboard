@@ -14,7 +14,7 @@ components/
     src/boards/auras3/      # AuraS3 board port
     src/drivers/            # BSP 私有 IC driver
   shell/                    # 非 BSP,独立调试组件
-test/                       # 板级自检工程和 shell 调试 app,bsp.sh 为统一入口
+examples/                   # 每个模块一个用法示例, build.sh 为统一入口
 ```
 
 基本规则:
@@ -25,7 +25,7 @@ test/                       # 板级自检工程和 shell 调试 app,bsp.sh 为�
 - `src/drivers/` 放可复用但不公开的小芯片 driver.
 - `src/common/` 只放真正跨板复用的组合逻辑,不放某块板专用的临时实现.
 - `src/common/unsupported/` 放能力缺席时的共享默认实现 (`desc.present = false`,API 返回 `ESP_ERR_NOT_SUPPORTED`),每个可能缺席的公开能力至多一份;不允许"既无实现又无兜底"的能力留到链接期.
-- `test/` 用公开 API 验证 BSP 能力.
+- `examples/` 用公开 API 演示 BSP 能力; 示例不做断言, 判据由人看结果.
 - `components/shell/` 非 BSP 的独立调试组件,不属于 BSP 交付面.
 
 ## 2. 公共 API 语义约定
@@ -251,11 +251,11 @@ CONFIG_BSP_ENABLE_CAMERA
 
 ## 10. Test App 规则
 
-test_app 的判据, 使用方式和依赖边界见 `AGENTS.md` §6 和 `test/README.md`;本节只列工程机制.
+示例的使用方式和依赖边界见 `AGENTS.md` §6 和 `examples/README.md`;本节只列工程机制.
 
 规则:
 
-- 构建入口统一使用 `test/bsp.sh`.
+- 构建入口统一使用 `examples/build.sh`.
 - 每个 app 只维护一个 `sdkconfig.defaults`,一个真实 `sdkconfig`,一个 `build/`.
 - board 选择由 wrapper 写入 app-local `sdkconfig`.
 - 同一个 app 切换 board 时,wrapper 自动清理 `sdkconfig` 和 `build/`.
@@ -264,7 +264,7 @@ test_app 的判据, 使用方式和依赖边界见 `AGENTS.md` §6 和 `test/REA
 - 需要额外 managed component 的 app 在自己的 `main/idf_component.yml` 声明依赖,例如 camera app 的 `espressif/esp32-camera`.
 - 删除或暂停的实验能力不保留长期 test_app 噪声.
 
-验证入口和使用方式见 `test/README.md`.
+验证入口和使用方式见 `examples/README.md`.
 
 ## 11. Shell 调试边界
 

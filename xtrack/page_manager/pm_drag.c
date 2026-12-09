@@ -68,9 +68,13 @@ static void drag_set_pos(page_t *page, lv_coord_t v)
  * lv_anim_del from accidentally matching PM animations that use the same
  * underlying setter (lv_obj_set_x / lv_obj_set_y).  Retrieves the page via
  * lv_obj_get_user_data (set by exec_load). */
-static void drag_anim_set_pos(lv_obj_t *obj, lv_coord_t v)
+/* Signature matches lv_anim_exec_xcb_t (void *, int32_t) so the animation
+ * API can take it directly. lv_obj_del / lv_anim_del compare this exact
+ * pointer, so it must stay a single well-defined function. */
+static void drag_anim_set_pos(void *var, int32_t v)
 {
-    page_t *page = (page_t *)lv_obj_get_user_data(obj);
+    lv_obj_t *obj = (lv_obj_t *)var;
+    page_t *page  = (page_t *)lv_obj_get_user_data(obj);
     drag_set_pos(page, v);
 }
 
@@ -193,7 +197,7 @@ static void on_root_drag_event(lv_event_t *e)
         /* Interrupt a running snap-back animation.
          * Only clean up busy_count if we actually deleted something.
          * (Returns 0 when no drag animation existed, e.g. PM is running.) */
-        if (lv_anim_del(root, (lv_anim_exec_xcb_t)drag_anim_set_pos) > 0) {
+        if (lv_anim_del(root, drag_anim_set_pos) > 0) {
             page->priv.anim.is_busy = false;
             if (pm->busy_count > 0)
                 pm->busy_count--;
@@ -267,7 +271,7 @@ static void on_root_drag_event(lv_event_t *e)
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, root);
-        lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)drag_anim_set_pos);
+        lv_anim_set_exec_cb(&a, drag_anim_set_pos);
         lv_anim_set_values(&a, start_pos, 0);
 
         uint16_t snap_time = page_anim_time(page);

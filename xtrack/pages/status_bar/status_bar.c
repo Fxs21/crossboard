@@ -51,6 +51,11 @@ typedef struct {
 
 static status_bar_ctx_t s_ctx;
 
+static void sb_set_y(void *var, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)var, v);
+}
+
 static void batt_anim_set_height(void *var, int32_t v)
 {
     lv_obj_set_height((lv_obj_t *)var, v);
@@ -77,7 +82,7 @@ static void batt_height_finish(lv_anim_t *a)
     lv_anim_t a_o;
     lv_anim_init(&a_o);
     lv_anim_set_var(&a_o, obj);
-    lv_anim_set_exec_cb(&a_o, (lv_anim_exec_xcb_t)batt_usage_set_opa);
+    lv_anim_set_exec_cb(&a_o, batt_usage_set_opa);
     lv_anim_set_user_data(&a_o, obj);
     lv_anim_set_ready_cb(&a_o, batt_anim_opa_finish);
     lv_anim_set_values(&a_o, LV_OPA_COVER, LV_OPA_TRANSP);
@@ -200,7 +205,7 @@ static int on_data_event(account_t *account, account_event_param_t *param)
                             info->param.appear ? 0 : -BAR_HEIGHT);
         lv_anim_set_time(&a, 500);
         lv_anim_set_delay(&a, info->param.appear ? 1000 : 0);
-        lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_y);
+        lv_anim_set_exec_cb(&a, sb_set_y);
         lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
         lv_anim_set_early_apply(&a, true);
         if (!info->param.appear) {

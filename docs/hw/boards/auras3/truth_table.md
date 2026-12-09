@@ -31,7 +31,7 @@
 | RTC | PCF85063ATL | 真机 `i2c_scan` 已确认;`bsp_rtc` 读写时间已实现 |
 | IO expander | TCA9554PWR | 真机 `i2c_scan` 地址 `0x20`;P7 用于 GPS reset |
 | SD card | 1-bit SDMMC | CLK=GPIO2, CMD=GPIO1, D0=GPIO3;真机确认 |
-| GNSS | LC76GABMD (未贴) | 原理图预留模组位和 UART/reset 网络;板上未贴器件,无法验证 |
+| GNSS | LC76GABMD (未贴) | 原理图预留模组位和 UART/reset 网络;板上未贴器件,BSP 按 unsupported 处理,`bsp_gnss_get_desc()->present == false` |
 | Camera | 不存在 | 用户确认 |
 
 ## 2. 总线与地址
@@ -50,7 +50,7 @@
 | PCF85063 地址 | `0x51` | AuraS3 真机 `i2c_scan` 确认 |
 | TCA9554PWR 地址 | `0x20` | AuraS3 真机 `i2c_scan` 确认 |
 | GNSS 接口 | UART | ESP32 RX `GPIO18` <- GNSS TX,ESP32 TX `GPIO17` -> GNSS RX |
-| GNSS baudrate | `38400` | 当前 BSP 实现值;板上未贴模组,无法验证 |
+| GNSS baudrate | `38400` | 板上未贴模组,BSP 不提供该能力;此值仅为将来贴装时的候选值 |
 
 ### 总线冲突/待裁决项
 
@@ -292,18 +292,24 @@ temp      C: 33.71
 
 ## 11. GNSS
 
-| 项目 | 真值 | 来源/备注 |
+本板 **BSP 层不支持 GNSS**: 模组未贴装,`bsp_gnss` 走 `components/bsp/src/common/unsupported/gnss_unsupported.c`,
+`bsp_gnss_get_desc()->present == false`,自检输出 `SKIP reason=no gnss on this board`.
+
+下表是原理图预留的连接,仅作为将来贴装模组时的参考,当前不构成任何能力承诺.
+
+| 项目 | 预留真值 | 来源/备注 |
 |---|---|---|
 | 模块 | LC76GABMD (未贴) | 原理图有模组位号和 GPS reset/UART 网络,板上未贴器件;`docs/hw/specs/chips/max-m10s_datasheet.pdf` 是 DoerS3 模块资料,与本板无关 |
-| 接口 | UART | 用户确认;Arduino I2C 示例不作为本板接口真值 |
-| UART TX/RX | ESP32 RX `GPIO18` <- GNSS TX;ESP32 TX `GPIO17` -> GNSS RX | 用户确认 |
-| baudrate | `38400` | 当前 BSP 实现;硬件未连接,待真机验证 |
-| reset | TCA9554 P7 `GPS_RST` | 当前 BSP 通过 IO expander 释放 reset |
+| 接口 | UART | 原理图;Arduino I2C 示例不作为本板接口真值 |
+| UART TX/RX | ESP32 RX `GPIO18` <- GNSS TX;ESP32 TX `GPIO17` -> GNSS RX | 原理图 |
+| baudrate | `38400` | 候选值,未验证 |
+| reset | TCA9554 P7 `GPS_RST` | 原理图 |
 
 ### GNSS 注意事项
 
-- 模组未贴装,自检 `test/bsp.sh gnss auras3` 在 3 s 探测窗内无 NMEA 时输出 `SKIP`,不作为失败结论.
-- 等硬件连接后,优先验证 `38400` baud,TX/RX 方向和 `GPS_RST` 极性.
+- 本板 `bsp_gnss_*` 全部返回 `ESP_ERR_NOT_SUPPORTED`;参数校验 (R1) 仍然生效,便于自检区分"参数错"和"硬件缺失".
+- 贴装模组后恢复支持的步骤: 从 `components/bsp/src/boards/auras3/board.cmake` 的 `BSP_BOARD_UNSUPPORTED` 移除 `"gnss"`,
+  恢复 `src/boards/auras3/gnss.c` 实现,然后按 §11 表格逐项验证 `38400` baud,TX/RX 方向和 `GPS_RST` 极性.
 - 现有 `bsp_gnss` public API 保持 UART/NMEA raw byte stream,不引入结构化定位 API.
 
 ## 12. Camera
@@ -325,7 +331,7 @@ temp      C: 33.71
 
 | BSP 模块 | 当前状态 | 依据 |
 |---|---|---|
-| `bsp_board` | 已实现 | shell `bsp info` 打印 desc.present: touch,backlight,imu,gnss,sdcard,audio,pmu 为 true,camera 为 false (2026-09-30, sha `5f4674c`;rtc 行随 `f54f62a` 加入);display 无 desc,见 `bsp_display` 行 |
+| `bsp_board` | 已实现 | shell `bsp info` 打印 desc.present: touch,backlight,imu,sdcard,audio,pmu 为 true,camera 和 gnss 为 false (2026-09-30, sha `5f4674c`;rtc 行随 `f54f62a` 加入);display 无 desc,见 `bsp_display` 行 |
 | `bsp_display` | 已实现 | CO5300 QSPI native async transfer,真机确认 (2026-09-24, sha `57e98bd`, `test/bsp.sh display auras3`, 7/7 PASS);UI 真机确认 |
 | `bsp_ui` | 已实现 | LVGL display/indev/背光组合通路,真机确认 (2026-09-30, sha `0430fbb`, `test/bsp.sh ui auras3`, 6/6 PASS) |
 | `bsp_backlight` | 已实现 | CO5300 `0x51` brightness percent mapping,真机确认 (2026-09-24, sha `129b1ca`, `test/bsp.sh backlight auras3`, 6/6 PASS) |
@@ -334,11 +340,11 @@ temp      C: 33.71
 | `bsp_sdcard` | 已实现 | SDMMC 1-bit,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh sdcard auras3`, 8/8 PASS) |
 | `bsp_imu` | 已实现 | QMI8658,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh imu auras3`, 6/6 PASS) |
 | `bsp_audio` | 已实现 | 会话模型 (record mask,TDM 回采和 full-duplex),真机确认 (2026-10-08, sha `5b2bc27`, `test/bsp.sh audio auras3`, 10/10 PASS 1 ignored) |
-| `bsp_gnss` | 已实现但未硬件验证 | 模组未贴装,自检 3 s 无 NMEA 输出 `SKIP` (2026-09-30, sha `5f4674c`) |
+| `bsp_gnss` | unsupported | 模组未贴装,按 `BSP_BOARD_UNSUPPORTED` 走共享 stub,`present == false`,自检输出 `SKIP` |
 | `bsp_pmu` | 已实现 | AXP2101 status/events/power_off;真机自检 (2026-10-08, sha `90dc3f7-dirty`, `test/bsp.sh pmu auras3`, 7 项 0 失败 1 ignored);power_off USB 场景断电已验证 |
 | `bsp_camera` | unsupported | 用户确认无 camera;自检输出 `SKIP` (2026-09-30, sha `5f4674c`) |
 | `bsp_rtc` | 已实现 | PCF85063ATL 读写时间 + OS 标志,真机确认 (2026-09-30, sha `f54f62a`, `test/bsp.sh rtc auras3`, 5/5 PASS) |
-| TCA9554PWR | 内部 helper 已接入 | 当前用于 GNSS reset 和 input default setup |
+| TCA9554PWR | 内部 helper 已接入 | 当前用于 input default setup;GNSS reset 随 GNSS 一并退出支持面 |
 
 ## 14. 例程对照结论
 

@@ -29,6 +29,11 @@
 
 #define COLOR_ORANGE lv_color_hex(0xff931e)
 
+static void anim_set_width(void *var, int32_t v)
+{
+    lv_obj_set_width((lv_obj_t *)var, v);
+}
+
 /* Styles */
 static lv_style_t s_style_icon;
 static lv_style_t s_style_focus;
@@ -75,7 +80,7 @@ static void on_icon_focus_event(lv_event_t *e)
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, icon);
-        lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_width);
+        lv_anim_set_exec_cb(&a, anim_set_width);
         lv_anim_set_values(&a, lv_obj_get_width(icon), ICON_W_FOCUS);
         lv_anim_set_time(&a, 200);
         lv_anim_set_path_cb(&a, lv_anim_path_overshoot);
@@ -85,7 +90,7 @@ static void on_icon_focus_event(lv_event_t *e)
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, icon);
-        lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_width);
+        lv_anim_set_exec_cb(&a, anim_set_width);
         lv_anim_set_values(&a, lv_obj_get_width(icon), ICON_W);
         lv_anim_set_time(&a, 200);
         lv_anim_set_path_cb(&a, lv_anim_path_overshoot);

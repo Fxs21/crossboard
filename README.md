@@ -63,11 +63,27 @@ docs/                 # 设计,状态,接入指南,硬件事实和板厂例程�
 
 ## 5. 快速开始
 
+**环境要求**: ESP-IDF **v6.1.1** (含 esp32s3 工具链).
+
+```sh
+# 首次: 克隆并安装工具链
+git clone -b v6.1.1 --recursive https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+cd ~/esp/esp-idf && ./install.sh esp32s3
+```
+
 固件 (root 工程):
 
 ```sh
 source ~/esp/esp-idf/export.sh
 idf.py build
+```
+
+板级自检 (推荐用于 BSP 验证):
+
+```sh
+cd test
+./bsp.sh <module> <aura|doer> build flash monitor
+# 例: ./bsp.sh display aura build flash monitor
 ```
 
 PC 模拟器:

@@ -10,6 +10,7 @@
 #include "bsp_backlight.h"
 #include "bsp_board.h"
 #include "bsp_camera.h"
+#include "bsp_display.h"
 #include "bsp_gnss.h"
 #include "bsp_imu.h"
 #include "bsp_key.h"
@@ -109,44 +110,87 @@ static int print_statvfs_info(const char *path)
     return 0;
 }
 
-static int cmd_bsp(int argc, char **argv)
+static int cmd_bsp_info(int argc, char **argv)
 {
-    if (argc != 2 || (strcmp(argv[1], "info") != 0 && strcmp(argv[1], "desc") != 0)) {
-        printf("usage: bsp info|desc\n");
+    if (argc != 1) {
+        printf("usage: bsp_info\n");
         return 1;
     }
 
     const bsp_board_info_t *board = bsp_board_get_info();
-    const bsp_touch_desc_t *touch = bsp_touch_get_desc();
-    const bsp_backlight_desc_t *backlight = bsp_backlight_get_desc();
-    const bsp_key_desc_t *key = bsp_key_get_desc();
-    const bsp_imu_desc_t *imu = bsp_imu_get_desc();
-    const bsp_gnss_desc_t *gnss = bsp_gnss_get_desc();
-    const bsp_sdcard_desc_t *sdcard = bsp_sdcard_get_desc();
-    const bsp_audio_desc_t *audio = bsp_audio_get_desc();
-    const bsp_pmu_desc_t *pmu = bsp_pmu_get_desc();
-    const bsp_camera_desc_t *camera = bsp_camera_get_desc();
-    const bsp_rtc_desc_t *rtc = bsp_rtc_get_desc();
-
     if (board != NULL) {
         printf("board: %s (id=%d)\n", board->name, (int)board->id);
     }
-    printf("touch: present=%s", yes_no(touch != NULL && touch->present));
-    if (touch != NULL && touch->present) {
-        printf(" max_points=%u range=%ux%u", (unsigned)touch->max_points,
-               (unsigned)touch->x_max, (unsigned)touch->y_max);
-    }
     printf("\n");
+    printf("%-10s %-7s %s\n", "module", "present", "detail");
+    printf("%-10s %-7s %s\n", "----------", "-------", "------------------------------");
 
-    printf("backlight: present=%s\n", yes_no(backlight != NULL && backlight->present));
-    printf("key: present=%s\n", yes_no(key != NULL && key->present));
-    printf("imu: present=%s\n", yes_no(imu != NULL && imu->present));
-    printf("gnss: present=%s\n", yes_no(gnss != NULL && gnss->present));
-    printf("sdcard: present=%s\n", yes_no(sdcard != NULL && sdcard->present));
-    printf("audio: present=%s\n", yes_no(audio != NULL && audio->present));
-    printf("pmu: present=%s\n", yes_no(pmu != NULL && pmu->present));
-    printf("camera: present=%s\n", yes_no(camera != NULL && camera->present));
-    printf("rtc: present=%s\n", yes_no(rtc != NULL && rtc->present));
+    const bsp_display_desc_t *display = bsp_display_get_desc();
+    if (display != NULL) {
+        char detail[48];
+        snprintf(detail, sizeof(detail), "%ux%u",
+                 (unsigned)display->width, (unsigned)display->height);
+        printf("%-10s %-7s %s\n", "display", yes_no(display->present), detail);
+    } else {
+        printf("%-10s %-7s %s\n", "display", "no", "-");
+    }
+
+    const bsp_touch_desc_t *touch = bsp_touch_get_desc();
+    if (touch != NULL) {
+        char detail[64];
+        snprintf(detail, sizeof(detail), "%ux%u max_points=%u",
+                 (unsigned)(touch->x_max + 1), (unsigned)(touch->y_max + 1),
+                 (unsigned)touch->max_points);
+        printf("%-10s %-7s %s\n", "touch", yes_no(touch->present), detail);
+    } else {
+        printf("%-10s %-7s %s\n", "touch", "no", "-");
+    }
+
+    const bsp_backlight_desc_t *backlight = bsp_backlight_get_desc();
+    printf("%-10s %-7s %s\n", "backlight",
+           yes_no(backlight != NULL && backlight->present), "");
+
+    const bsp_key_desc_t *key = bsp_key_get_desc();
+    printf("%-10s %-7s %s\n", "key", yes_no(key != NULL && key->present), "");
+
+    const bsp_imu_desc_t *imu = bsp_imu_get_desc();
+    printf("%-10s %-7s %s\n", "imu", yes_no(imu != NULL && imu->present), "");
+
+    const bsp_gnss_desc_t *gnss = bsp_gnss_get_desc();
+    printf("%-10s %-7s %s\n", "gnss", yes_no(gnss != NULL && gnss->present), "");
+
+    const bsp_sdcard_desc_t *sdcard = bsp_sdcard_get_desc();
+    printf("%-10s %-7s %s\n", "sdcard", yes_no(sdcard != NULL && sdcard->present), "");
+
+    const bsp_audio_desc_t *audio = bsp_audio_get_desc();
+    if (audio != NULL) {
+        char detail[64];
+        snprintf(detail, sizeof(detail), "%u-%u Hz%s%s",
+                 (unsigned)audio->sample_rate_min, (unsigned)audio->sample_rate_max,
+                 audio->has_record ? " rec" : "",
+                 audio->supports_full_duplex ? " duplex" : "");
+        printf("%-10s %-7s %s\n", "audio", yes_no(audio->present), detail);
+    } else {
+        printf("%-10s %-7s %s\n", "audio", "no", "-");
+    }
+
+    const bsp_pmu_desc_t *pmu = bsp_pmu_get_desc();
+    printf("%-10s %-7s %s\n", "pmu", yes_no(pmu != NULL && pmu->present), "");
+
+    const bsp_camera_desc_t *camera = bsp_camera_get_desc();
+    if (camera != NULL && camera->present) {
+        char detail[48];
+        snprintf(detail, sizeof(detail), "%ux%u",
+                 (unsigned)camera->width, (unsigned)camera->height);
+        printf("%-10s %-7s %s\n", "camera", yes_no(camera->present), detail);
+    } else {
+        printf("%-10s %-7s %s\n", "camera", "no",
+               "not built: CONFIG_BSP_ENABLE_CAMERA=n");
+    }
+
+    const bsp_rtc_desc_t *rtc = bsp_rtc_get_desc();
+    printf("%-10s %-7s %s\n", "rtc", yes_no(rtc != NULL && rtc->present), "");
+
     return 0;
 }
 
@@ -718,11 +762,11 @@ static int cmd_sd(int argc, char **argv)
 
 esp_err_t shell_register_bsp_commands(void)
 {
-    const esp_console_cmd_t bsp_cmd = {
-        .command = "bsp",
-        .help = "print BSP capability information",
+    const esp_console_cmd_t bsp_info_cmd = {
+        .command = "bsp_info",
+        .help = "print board name and peripheral present flags",
         .hint = NULL,
-        .func = &cmd_bsp,
+        .func = &cmd_bsp_info,
     };
     const esp_console_cmd_t imu_cmd = {
         .command = "imu",
@@ -755,7 +799,7 @@ esp_err_t shell_register_bsp_commands(void)
         .func = &cmd_sd,
     };
 
-    ESP_RETURN_ON_ERROR(esp_console_cmd_register(&bsp_cmd), TAG, "register bsp failed");
+    ESP_RETURN_ON_ERROR(esp_console_cmd_register(&bsp_info_cmd), TAG, "register bsp_info failed");
     ESP_RETURN_ON_ERROR(esp_console_cmd_register(&imu_cmd), TAG, "register imu failed");
     ESP_RETURN_ON_ERROR(esp_console_cmd_register(&touch_cmd), TAG, "register touch failed");
     ESP_RETURN_ON_ERROR(esp_console_cmd_register(&gnss_cmd), TAG, "register gnss failed");

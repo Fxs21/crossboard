@@ -19,7 +19,12 @@ set(priv_include_dirs
 )
 
 set(bsp_priv_requires
-    driver
+    esp_driver_gpio
+    esp_driver_i2s
+    esp_driver_ledc
+    esp_driver_spi
+    esp_driver_uart
+    esp_driver_sdmmc
     esp_lcd
     esp_timer
     fatfs
@@ -43,6 +48,7 @@ endif()
 # missing capability is a configure-time decision instead of a link error.
 # Register new stubs here; boards list what they lack in BSP_BOARD_UNSUPPORTED.
 set(BSP_CAPABILITY_STUB_camera "src/common/unsupported/camera_unsupported.c")
+set(BSP_CAPABILITY_STUB_gnss "src/common/unsupported/gnss_unsupported.c")
 set(BSP_CAPABILITY_STUB_pmu "src/common/unsupported/pmu_unsupported.c")
 set(BSP_CAPABILITY_STUB_rtc "src/common/unsupported/rtc_unsupported.c")
 

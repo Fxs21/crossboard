@@ -1,0 +1,8 @@
+# camera example 需要 esp32-camera 组件.
+#
+# 为什么只有这个 example 有这份 manifest: CONFIG_BSP_ENABLE_CAMERA=y 会让
+# BSP 链接 esp32-camera, 而组件管理器在 configure 阶段解析依赖, 拿不到
+# Kconfig 的值, 所以必须在 manifest 里显式声明.
+dependencies:
+  espressif/esp32-camera:
+    version: '*'

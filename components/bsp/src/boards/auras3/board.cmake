@@ -5,7 +5,6 @@ set(BSP_BOARD_SRCS
     "src/boards/auras3/key.c"
     "src/boards/auras3/imu.c"
     "src/boards/auras3/audio.c"
-    "src/boards/auras3/gnss.c"
     "src/boards/auras3/sdcard.c"
     "src/boards/auras3/pmu.c"
     "src/boards/auras3/rtc.c"
@@ -14,6 +13,7 @@ set(BSP_BOARD_SRCS
 
 set(BSP_BOARD_UNSUPPORTED
     "camera"
+    "gnss"
 )
 
 set(BSP_BOARD_DRIVERS

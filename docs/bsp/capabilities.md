@@ -21,7 +21,7 @@
 | sdcard | `bsp_sdcard_*` | 1-bit SDMMC + FAT | 1-bit SDMMC + FAT |
 | imu | `bsp_imu_*` | QMI8658,`0x6A` | QMI8658,`0x6B`,fallback `0x6A` |
 | audio | `bsp_audio_*` | ES8311 `0x18` + ES7210 `0x41` | ES8311 `0x18` + ES7210 `0x40` |
-| gnss | `bsp_gnss_*` | MAX-M10S,UART1,`38400` | 原理图预留,板上未贴模组 |
+| gnss | `bsp_gnss_*` | MAX-M10S,UART1,`38400` | 无,返回 `ESP_ERR_NOT_SUPPORTED` (模组未贴装) |
 | camera | `bsp_camera_*` | GC0308 DVP,需 `CONFIG_BSP_ENABLE_CAMERA=y` | 无硬件,返回 `ESP_ERR_NOT_SUPPORTED` |
 | pmu | `bsp_pmu_*` | 无,返回 `ESP_ERR_NOT_SUPPORTED` | AXP2101 `0x34`,状态/事件/软件关机 |
 | rtc | `bsp_rtc_*` | 无,返回 `ESP_ERR_NOT_SUPPORTED` | PCF85063ATL `0x51`,读写时间 |
@@ -29,7 +29,7 @@
 
 能力判断统一走 `desc`:
 
-- 每个外设有 `bsp_xxx_get_desc()`,返回 `present` 字段;display 用 `bsp_display_get_info()`.
+- 每个外设有 `bsp_xxx_get_desc()`, 无参返回板级静态描述, 含 `present` 字段; display 同样如此.
 - `present=false` 的板子,对应 `bsp_xxx_open()` 必须返回 `ESP_ERR_NOT_SUPPORTED`,不允许返回半初始化 handle.
 - app 不应用 `#ifdef` 或 Kconfig 判断当前板子,应按 `present` 做运行态分支.
 
@@ -89,7 +89,7 @@
 | 头文件 | API |
 |---|---|
 | `bsp_board.h` | `bsp_board_get_info()` |
-| `bsp_display.h` | `bsp_display_open` / `close` / `get_info` / `set_done_cb` / `write` |
+| `bsp_display.h` | `bsp_display_get_desc` / `open` / `close` / `set_done_cb` / `write` |
 | `bsp_ui.h` | `bsp_ui_open` / `process` / `set_backlight` / `close`,`bsp_ui_get_lvgl_display`,`bsp_ui_get_lvgl_indev` |
 | `bsp_touch.h` | `bsp_touch_get_desc` / `open` / `close` / `read` |
 | `bsp_backlight.h` | `bsp_backlight_get_desc` / `open` / `close` / `set_percent` / `get_percent` |

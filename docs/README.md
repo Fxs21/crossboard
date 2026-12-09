@@ -12,6 +12,7 @@
 | `bsp/capabilities.md` | 能力承诺: 双板能力矩阵,public API 一览,不承诺边界 |
 | `bsp/status.md` | 进度: 已完成,未验证,暂停和下一步 |
 | `bsp/porting-guide.md` | 新增 board port 的接入指南 |
+| `bsp/error-contract.md` | 错误契约: 每个 public API 的失败路径和期望返回值 |
 | `bsp/audio.md` | 音频子系统: 信号链,通道模型,用法和已知边界 |
 | `hw/boards/<board>/truth_table.md` | 板级硬件事实和验证记录 |
 | `hw/boards/<board>/README.md` | 板级资料入口和官方来源 |
@@ -49,10 +50,12 @@ components/bsp/include/          # app 可见 BSP API
 components/bsp/src/common/       # 跨板复用组合逻辑
 components/bsp/src/boards/       # board port
 components/bsp/src/drivers/      # BSP 私有 driver
-test/                            # 板级自检工程
+examples/                        # 每个模块一个用法示例
 components/shell/                # 可选调试组件,BSP 不依赖它
 ```
 
 ## 验证入口
 
-自检工程的使用方式, 输出格式, `sdkconfig.defaults` 约定和 `sha` 语义见 `test/README.md`;每个模块的自检 app 在 `test/<module>/`, 统一入口是 `test/bsp.sh`.
+示例的使用方式, 目录约定和板级差异见 `examples/README.md`;统一入口是 `examples/build.sh`.
+每个模块一个独立示例 (`./build.sh <module> <board>`), 演示 public API 的用法, 不做断言、不判 PASS/FAIL.
+验收结论记录在各板 truth table 的验证章节.
