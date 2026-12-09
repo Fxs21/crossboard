@@ -15,8 +15,9 @@
 
 约定:
 
-- `main/esp32_s3_szp.c` 是板厂的板级封装,是 board port 的对照实现.
+- 板厂例程里的 `main/esp32_s3_szp.c` 是板级封装, 是 board port 的对照实现 (指板厂原始工程, 不是本仓库的 `main/`, 本仓库 `main/` 下只有 `main.c`).
 - 提取时保留例程源码和运行需要的资源 (`yingwu.h`,`logo_en_240x240_lcd.h`,`canon.pcm`),不保留 `sdkconfig`,`build/` 和 `managed_components/`.
 - 例程依赖的 `espressif/es7210`,`espressif/es8311`,`espressif/esp32-camera`,`lvgl/lvgl` 等组件在各自 `main/idf_component.yml` 中声明,构建时由 Component Manager 拉取.
 - 已删除例程的差异结论 (例程行为 / 本仓库取舍 / 理由) 见 `docs/hw/boards/doers3/truth_table.md` §5.
+- 已删除: `01-boot_key`,`02-attitude`,`03-micro_sd`,`06-lcd`,`07-lcd_camera`,`08-lcd_lvgl`;剩余 `04`/`05-audio` 等 DoerS3 audio 复测后核对删除.
 - 上游整包未附 LICENSE 文件;原始 zip 已删除,需要时从官方来源重新下载.

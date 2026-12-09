@@ -26,8 +26,8 @@ typedef struct bsp_rtc_t *bsp_rtc_handle_t;
 
 const bsp_rtc_desc_t *bsp_rtc_get_desc(void);
 
-// On failure, *rtc_out is set to NULL after rtc_out is validated.
-esp_err_t bsp_rtc_open(bsp_rtc_handle_t *rtc_out);
+// On failure, *handle_out is set to NULL after handle_out is validated.
+esp_err_t bsp_rtc_open(bsp_rtc_handle_t *handle_out);
 esp_err_t bsp_rtc_close(bsp_rtc_handle_t rtc);
 
 // Read the current time. *valid_out is false when the chip reports a stopped

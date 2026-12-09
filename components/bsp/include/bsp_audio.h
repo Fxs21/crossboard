@@ -53,7 +53,7 @@ typedef struct {
     uint32_t sample_rate_max;
 } bsp_audio_desc_t;
 
-bsp_audio_desc_t const *bsp_audio_get_desc(void);
+const bsp_audio_desc_t *bsp_audio_get_desc(void);
 bsp_audio_config_t bsp_audio_default_config(void);
 
 // On failure, *handle_out is set to NULL after handle_out is validated.

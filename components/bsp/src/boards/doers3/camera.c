@@ -82,8 +82,8 @@ const bsp_camera_desc_t *bsp_camera_get_desc(void)
 esp_err_t bsp_camera_open(bsp_camera_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_camera_open, ESP_ERR_INVALID_STATE, TAG, "camera already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_camera_open, ESP_ERR_INVALID_STATE, TAG, "camera already open");
     esp_err_t ret = ESP_OK;
 
     struct bsp_camera_s *handle = calloc(1, sizeof(*handle));

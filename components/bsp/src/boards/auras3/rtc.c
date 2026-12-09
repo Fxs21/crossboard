@@ -62,11 +62,11 @@ static bool time_is_sane(const bsp_rtc_time_t *time)
            time->hour <= 23u && time->minute <= 59u && time->second <= 59u;
 }
 
-esp_err_t bsp_rtc_open(bsp_rtc_handle_t *rtc_out)
+esp_err_t bsp_rtc_open(bsp_rtc_handle_t *handle_out)
 {
-    ESP_RETURN_ON_FALSE(rtc_out != NULL, ESP_ERR_INVALID_ARG, TAG, "rtc_out is null");
+    ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
+    *handle_out = NULL;
     ESP_RETURN_ON_FALSE(!s_rtc_open, ESP_ERR_INVALID_STATE, TAG, "rtc already open");
-    *rtc_out = NULL;
 
     bsp_rtc_handle_t rtc = calloc(1, sizeof(*rtc));
     ESP_RETURN_ON_FALSE(rtc != NULL, ESP_ERR_NO_MEM, TAG, "no memory");
@@ -97,7 +97,7 @@ esp_err_t bsp_rtc_open(bsp_rtc_handle_t *rtc_out)
     }
 
     s_rtc_open = true;
-    *rtc_out = rtc;
+    *handle_out = rtc;
     return ESP_OK;
 
 err:

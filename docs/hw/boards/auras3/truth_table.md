@@ -109,6 +109,32 @@
 - `GPIO0` 同时是 ROM 下载模式 strap 脚;BSP 只在运行期按输入读取,不驱动.
 - BOOT 键的 BSP 承诺 (瞬时电平,无去抖/事件) 见 `docs/bsp/capabilities.md`.
 
+#### Key1 实测异常 (2026-12-09, 待万用表确认)
+
+`examples/key` 在 AuraS3 上跑不出按键事件. 用诊断固件绕过 `bsp_key` 直接读
+`GPIO0`, 三阶段结果:
+
+| 阶段 | GPIO 配置 | 实测 | 含义 |
+|---|---|---|---|
+| 1 | 内部上拉开, 10 s, 期间按 BOOT | 恒为 `1`, 0 次跳变 | 按键没有把引脚拉低 |
+| 2 | 内部上拉关, 5 s | `1` | 外部上拉 `R7 10k` 存在且有效 |
+| 3 | 内部下拉开 | `1` | 外部上拉强于内部下拉 (~45 kΩ) |
+
+阶段 3 是决定性证据: 内部下拉通路上仍读到高电平, 说明 `R7` 在正常工作, 而
+`Key1` 没有形成到 GND 的通路.
+
+已排除的软件原因:
+
+- 引脚号: 原理图 PDF 直接提取确认 `PIKey102` 与 `GPIO0` (`PIU1029`, 第 29 脚) 同节点
+- 上拉/极性: BSP 配置 `pull_up_en=ENABLE`, `ACTIVE_LEVEL=0`, 与 `R7`/`C14` 拓扑一致
+- 引脚冲突: `GPIO_NUM_0` 在 `components/bsp` 全仓库只被 `bsp_key` 使用
+- IO 扩展器: TCA9554 当前只用 P7 做 GPS reset, 不涉及 GPIO0
+- 双板实现差异: `key.c` 除 include 外逐字节相同
+
+待确认: **Key1 是否虚焊或触点损坏**. 计划用万用表测按住 BOOT 时 `GPIO0`
+对地电压是否接近 0 V, 以及按键两脚通断. 结论出来前 `bsp_key` 在 AuraS3 上按
+"实现存在但硬件待确认"看待, 不要据此判断 BSP 代码有问题.
+
 ## 3. Display, CO5300 AMOLED QSPI
 
 | 信号 | ESP32-S3 GPIO | 来源/备注 |
@@ -335,7 +361,7 @@ temp      C: 33.71
 | `bsp_display` | 已实现 | CO5300 QSPI native async transfer,真机确认 (2026-09-24, sha `57e98bd`, `test/bsp.sh display auras3`, 7/7 PASS);UI 真机确认 |
 | `bsp_ui` | 已实现 | LVGL display/indev/背光组合通路,真机确认 (2026-09-30, sha `0430fbb`, `test/bsp.sh ui auras3`, 6/6 PASS) |
 | `bsp_backlight` | 已实现 | CO5300 `0x51` brightness percent mapping,真机确认 (2026-09-24, sha `129b1ca`, `test/bsp.sh backlight auras3`, 6/6 PASS) |
-| `bsp_key` | 已实现,待真机自检 | `GPIO0` BOOT 键 (Key1),原理图确认;自检 `test/bsp.sh key auras3` (2026-10-10) |
+| `bsp_key` | 已实现,真机异常待查 | `GPIO0` BOOT 键 (Key1),原理图确认;但 2026-12-09 实测 `GPIO0` 恒为高,按键无响应,见 §2.2 硬件待确认 |
 | `bsp_touch` | 已实现 | CST9217,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh touch auras3`, 5/5 PASS) |
 | `bsp_sdcard` | 已实现 | SDMMC 1-bit,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh sdcard auras3`, 8/8 PASS) |
 | `bsp_imu` | 已实现 | QMI8658,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh imu auras3`, 6/6 PASS) |

@@ -106,7 +106,7 @@
 统一约定:
 
 - 生命周期用 `open` / `close`;运行态用 `read` / `write` / `start` / `stop` / `capture` / `mount`.
-- `open()` 失败时必须把 `*handle_out` 置为 `NULL`;`close(NULL)` 返回 `ESP_ERR_INVALID_ARG`.
+- `open()` 失败时必须把 `*handle_out` 置为 `NULL`, 且清空动作要在状态检查之前完成(否则重复 `open()` 时出参残留旧值);`close(NULL)` 返回 `ESP_ERR_INVALID_ARG`.
 - 带超时的 IO 由调用者传 `timeout_ms`,并返回实际长度.
 - public API 不承诺线程安全: 同一个 handle 由一个 owner task 串行使用,跨 task 共享由 app 自己加锁.
 

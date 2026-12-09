@@ -22,17 +22,37 @@ extern "C" {
 // ESP-IDF bus handle so that an app can attach its own I2C device. Apps must go
 // through this entry point instead of creating a second bus on the same pins;
 // bus pins and parameters are board truth and live inside the board port.
+//
+// Thread-safe, unlike the rest of the BSP: the bus is a board-shared resource,
+// so acquire/release maintain a reference count under a mutex. Concurrent
+// acquires from different tasks get the same bus handle.
+//
+// On failure, *bus_out is set to NULL after bus_out is validated.
+// bus_out == NULL -> ESP_ERR_INVALID_ARG (no bus needed yet, so not NOT_SUPPORTED)
 esp_err_t bsp_i2c_acquire(i2c_master_bus_handle_t *bus_out);
 
 // Release one reference. On the last release the bus is torn down.
+//
+// Releasing when the count is already zero -> ESP_ERR_INVALID_STATE.
 esp_err_t bsp_i2c_release(void);
 
-// Probe an address on the board I2C bus.
+// Probe an address on the board I2C bus. Acquires and releases the bus
+// internally, so the caller does not have to.
+//
 // When timeout_ms is 0, the default (BSP_I2C_SCAN_DEFAULT_TIMEOUT_MS) is used.
+// address out of the 7-bit range -> ESP_ERR_INVALID_ARG
+// no device answers            -> ESP_ERR_NOT_FOUND, or ESP_ERR_TIMEOUT
+//                                 (a device may stretch the clock past the
+//                                 timeout instead of staying silent)
 esp_err_t bsp_i2c_probe(uint8_t address, uint32_t timeout_ms);
 
 // Scan the board I2C bus. count_out receives the total number of detected
 // devices, even when the address buffer is smaller than the count.
+// Acquires and releases the bus internally.
+//
+// When timeout_ms is 0, the default (BSP_I2C_SCAN_DEFAULT_TIMEOUT_MS) is used.
+// addresses_out / count_out == NULL -> ESP_ERR_INVALID_ARG
+// address_capacity == 0             -> ESP_ERR_INVALID_ARG
 esp_err_t bsp_i2c_scan(uint8_t *addresses_out, size_t address_capacity,
                        size_t *count_out, uint32_t timeout_ms);
 

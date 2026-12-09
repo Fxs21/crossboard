@@ -26,8 +26,8 @@ const bsp_key_desc_t *bsp_key_get_desc(void)
 esp_err_t bsp_key_open(bsp_key_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_key_open, ESP_ERR_INVALID_STATE, TAG, "key already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_key_open, ESP_ERR_INVALID_STATE, TAG, "key already open");
 
     struct bsp_key_s *handle = calloc(1, sizeof(*handle));
     ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_NO_MEM, TAG, "no memory");

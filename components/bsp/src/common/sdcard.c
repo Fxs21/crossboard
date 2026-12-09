@@ -51,8 +51,8 @@ static bsp_sdcard_type_t get_type(const sdmmc_card_t *card)
 esp_err_t bsp_sdcard_open(bsp_sdcard_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_sdcard_open, ESP_ERR_INVALID_STATE, TAG, "sdcard already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_sdcard_open, ESP_ERR_INVALID_STATE, TAG, "sdcard already open");
 
     struct bsp_sdcard_s *handle = calloc(1, sizeof(*handle));
     ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_NO_MEM, TAG, "no memory");

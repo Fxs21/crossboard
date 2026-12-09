@@ -38,8 +38,8 @@ const bsp_imu_desc_t *bsp_imu_get_desc(void)
 esp_err_t bsp_imu_open(bsp_imu_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_imu_open, ESP_ERR_INVALID_STATE, TAG, "imu already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_imu_open, ESP_ERR_INVALID_STATE, TAG, "imu already open");
     esp_err_t ret = ESP_OK;
 
     struct bsp_imu_s *handle = calloc(1, sizeof(*handle));

@@ -120,10 +120,10 @@ const bsp_pmu_desc_t *bsp_pmu_get_desc(void)
     return &s_desc;
 }
 
-esp_err_t bsp_pmu_open(bsp_pmu_handle_t *pmu_out)
+esp_err_t bsp_pmu_open(bsp_pmu_handle_t *handle_out)
 {
-    ESP_RETURN_ON_FALSE(pmu_out != NULL, ESP_ERR_INVALID_ARG, TAG, "pmu_out is null");
-    *pmu_out = NULL;
+    ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
+    *handle_out = NULL;
     ESP_RETURN_ON_FALSE(!s_pmu_open, ESP_ERR_INVALID_STATE, TAG, "pmu already open");
 
     bsp_pmu_handle_t pmu = calloc(1, sizeof(*pmu));
@@ -174,7 +174,7 @@ esp_err_t bsp_pmu_open(bsp_pmu_handle_t *pmu_out)
     }
 
     s_pmu_open = true;
-    *pmu_out = pmu;
+    *handle_out = pmu;
     return ESP_OK;
 
 err:

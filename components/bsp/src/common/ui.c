@@ -49,8 +49,8 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 esp_err_t bsp_ui_open(bsp_ui_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, BSP_UI_TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_ui_open, ESP_ERR_INVALID_STATE, BSP_UI_TAG, "ui already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_ui_open, ESP_ERR_INVALID_STATE, BSP_UI_TAG, "ui already open");
     esp_err_t ret = ESP_OK;
 
     struct bsp_ui_s *handle = calloc(1, sizeof(*handle));

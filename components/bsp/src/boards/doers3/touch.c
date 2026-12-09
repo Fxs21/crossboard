@@ -31,8 +31,8 @@ const bsp_touch_desc_t *bsp_touch_get_desc(void)
 esp_err_t bsp_touch_open(bsp_touch_handle_t *handle_out)
 {
     ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, TAG, "handle_out is null");
-    ESP_RETURN_ON_FALSE(!s_touch_open, ESP_ERR_INVALID_STATE, TAG, "touch already open");
     *handle_out = NULL;
+    ESP_RETURN_ON_FALSE(!s_touch_open, ESP_ERR_INVALID_STATE, TAG, "touch already open");
     esp_err_t ret = ESP_OK;
 
     struct bsp_touch_s *handle = calloc(1, sizeof(*handle));

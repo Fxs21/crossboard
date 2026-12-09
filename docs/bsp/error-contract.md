@@ -18,6 +18,20 @@
 
 **优先级 R1 > R2 > R3**: 参数错误永远先于能力/状态错误报告.
 
+R5 有位置要求: `*handle_out = NULL` 必须写在 R2 状态检查**之前**, 即
+
+```c
+esp_err_t bsp_xxx_open(bsp_xxx_handle_t *handle_out)
+{
+    ESP_RETURN_ON_FALSE(handle_out != NULL, ESP_ERR_INVALID_ARG, ...);  // R1
+    *handle_out = NULL;                                                 // R5
+    ESP_RETURN_ON_FALSE(!s_xxx_open, ESP_ERR_INVALID_STATE, ...);       // R2
+```
+
+写成 R2 之后再清空, 重复 `open()` 时出参就保留着上一次的旧值, 调用者拿到
+错误码同时拿到一个看起来有效的句柄. 这个顺序错误不会触发编译器警告, 只能
+靠约定守住.
+
 这条规则的实际意义:
 
 ```c

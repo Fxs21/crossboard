@@ -236,6 +236,18 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 
 对照 `docs/code/doers3/` 例程源码,逐项核对初始化序列,地址和取值;一致项已由 driver 覆盖,差异项按下表记录"例程行为 / 本仓库取舍 / 理由".各条目附对应的真机复测 sha;已核对完毕的例程从 `docs/code/` 删除.
 
+### 01-boot_key -> `bsp_key`
+
+一致项: 按键接 GPIO0,内部上拉,按下为低电平 (`GPIO_INTR_NEGEDGE` 隐含"按下=下降沿"),按下时读到 `0`、松开读到 `1`,与 `bsp_key_is_pressed()` 的电平语义一致.
+
+| 例程行为 | 本仓库取舍 | 理由 |
+|---|---|---|
+| GPIO 中断 (`GPIO_INTR_NEGEDGE`) + ISR 里 `xQueueSendFromISR()` + 独立 task `xQueueReceive()` | 不提供中断/事件,只暴露 `bsp_key_is_pressed()` 的瞬时电平 | 事件模型把采样节奏、队列深度、去抖策略都固化进 BSP,而这三样应由应用按自己的交互语义决定 (长按/双击/组合键的判定各不相同).BSP 只回答"此刻电平是什么",其余留给 app |
+| 中断下降沿触发,天然把一次按下折叠成一个事件 | 无去抖,连续轮询会看到机械抖动的多次跳变 | 硬件抖动是物理事实,不是 BSP 应隐藏的细节;应用要事件就自己加去抖,BSP 不替它选时间常数 |
+| 主循环只打印,不消费电平 | 示例 `examples/key` 按 50 ms 采样并打印电平变化 | 演示"怎么用",不做事件抽象 |
+
+`bsp_key` 的实现 (`src/boards/doers3/key.c`) 不含中断配置和队列,`open()` 只做 `gpio_config` 输入+上拉,`is_pressed()` 直接 `gpio_get_level`.保留该例程能对照的只剩这段 GPIO 配置,已体现在 driver 中.
+
 ### 02-attitude -> `bsp_imu`
 
 一致项: 地址 `0x6A`,WHO_AM_I `0x05`,`CTRL1` 地址自增,`CTRL7` bit0/bit1 使能 accel/gyro,`STATUS0 & 0x03` 判数据就绪,`AX_L` 起 12 字节 burst 小端解析.

@@ -66,8 +66,8 @@ typedef struct {
 
 const bsp_pmu_desc_t *bsp_pmu_get_desc(void);
 
-// On failure, *pmu_out is set to NULL after pmu_out is validated.
-esp_err_t bsp_pmu_open(bsp_pmu_handle_t *pmu_out);
+// On failure, *handle_out is set to NULL after handle_out is validated.
+esp_err_t bsp_pmu_open(bsp_pmu_handle_t *handle_out);
 esp_err_t bsp_pmu_close(bsp_pmu_handle_t pmu);
 
 // Read the current status. ADC-backed fields (voltages, temperature) can read 0
