@@ -158,8 +158,7 @@ esp_err_t bsp_pmu_open(bsp_pmu_handle_t *handle_out)
     if (ret != ESP_OK) {
         goto err;
     }
-    // open 固定完成最小 bring-up: 电压/温度 ADC, fuel gauge 和事件 IRQ;
-    // 不提供 config, 避免静默禁用 ADC / IRQ 造成的隐性状态.
+
     ret = axp2101_enable_adc(pmu->axp);
     if (ret != ESP_OK) {
         goto err;
@@ -183,51 +182,57 @@ err:
     return ret;
 }
 
-esp_err_t bsp_pmu_close(bsp_pmu_handle_t pmu)
+esp_err_t bsp_pmu_close(bsp_pmu_handle_t handle)
 {
-    ESP_RETURN_ON_FALSE(pmu != NULL, ESP_ERR_INVALID_ARG, TAG, "pmu is null");
+    ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
     s_pmu_open = false;
-    esp_err_t ret = close_internal(pmu);
-    free(pmu);
+    esp_err_t ret = close_internal(handle);
+    free(handle);
     return ret;
 }
 
-esp_err_t bsp_pmu_get_status(bsp_pmu_handle_t pmu, bsp_pmu_status_t *status_out)
+esp_err_t bsp_pmu_get_status(bsp_pmu_handle_t handle, bsp_pmu_status_t *status_out)
 {
-    ESP_RETURN_ON_FALSE(pmu != NULL, ESP_ERR_INVALID_ARG, TAG, "pmu is null");
+    ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
     ESP_RETURN_ON_FALSE(status_out != NULL, ESP_ERR_INVALID_ARG, TAG, "status_out is null");
 
     axp2101_status_t axp_status = {0};
-    ESP_RETURN_ON_ERROR(axp2101_get_status(pmu->axp, &axp_status), TAG, "get axp status failed");
+    ESP_RETURN_ON_ERROR(axp2101_get_status(handle->axp, &axp_status), TAG, "get axp status failed");
 
+    // axp2101_status_t uses the same grouping, so this is a field-for-field copy
+    // except for the two enums, which need their board-level equivalents.
     bsp_pmu_status_t status = {0};
-    status.vbus_good = axp_status.vbus_good;
-    status.power_state = map_power_state(axp_status.power_state);
-    status.charge_state = map_charge_state(axp_status.charge_state);
-    status.battery_present = axp_status.battery_present;
-    status.battery_percent = axp_status.battery_percent;
-    status.battery_voltage_mv = axp_status.battery_voltage_mv;
-    status.vbus_voltage_mv = axp_status.vbus_voltage_mv;
-    status.system_voltage_mv = axp_status.system_voltage_mv;
-    status.pmu_temperature_c = axp_status.temperature_c;
+    status.supply.vbus_good = axp_status.supply.vbus_good;
+    status.supply.vbus_voltage_mv = axp_status.supply.vbus_voltage_mv;
+    status.supply.system_voltage_mv = axp_status.supply.system_voltage_mv;
+
+    status.battery.present = axp_status.battery.present;
+    status.battery.percent = axp_status.battery.percent;
+    status.battery.voltage_mv = axp_status.battery.voltage_mv;
+
+    status.charger.power_state = map_power_state(axp_status.charger.power_state);
+    status.charger.charge_state = map_charge_state(axp_status.charger.charge_state);
+
+    status.temperature.valid = axp_status.temperature.valid;
+    status.temperature.celsius = axp_status.temperature.celsius;
 
     *status_out = status;
     return ESP_OK;
 }
 
-esp_err_t bsp_pmu_get_events(bsp_pmu_handle_t pmu, bsp_pmu_event_t *events_out, bool clear)
+esp_err_t bsp_pmu_get_events(bsp_pmu_handle_t handle, bsp_pmu_event_t *events_out, bool clear)
 {
-    ESP_RETURN_ON_FALSE(pmu != NULL, ESP_ERR_INVALID_ARG, TAG, "pmu is null");
+    ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
     ESP_RETURN_ON_FALSE(events_out != NULL, ESP_ERR_INVALID_ARG, TAG, "events_out is null");
 
     axp2101_event_t events = AXP2101_EVENT_NONE;
-    ESP_RETURN_ON_ERROR(axp2101_get_events(pmu->axp, &events, clear), TAG, "get events failed");
+    ESP_RETURN_ON_ERROR(axp2101_get_events(handle->axp, &events, clear), TAG, "get events failed");
     *events_out = map_events(events);
     return ESP_OK;
 }
 
-esp_err_t bsp_pmu_power_off(bsp_pmu_handle_t pmu)
+esp_err_t bsp_pmu_power_off(bsp_pmu_handle_t handle)
 {
-    ESP_RETURN_ON_FALSE(pmu != NULL, ESP_ERR_INVALID_ARG, TAG, "pmu is null");
-    return axp2101_power_off(pmu->axp);
+    ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
+    return axp2101_power_off(handle->axp);
 }

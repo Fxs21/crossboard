@@ -81,13 +81,13 @@ static void print_events(bsp_pmu_event_t events)
 }
 
 // ADC 背后是分压网络, open 之后第一次转换可能还没完成; 轮询到合理为止.
-static bool wait_for_adc(bsp_pmu_handle_t pmu, bsp_pmu_status_t *status)
+static bool wait_for_adc(bsp_pmu_handle_t handle, bsp_pmu_status_t *status)
 {
     for (int attempt = 0; attempt < 10; ++attempt) {
-        if (bsp_pmu_get_status(pmu, status) != ESP_OK) {
+        if (bsp_pmu_get_status(handle, status) != ESP_OK) {
             return false;
         }
-        if (status->system_voltage_mv > 0) {
+        if (status->supply.system_voltage_mv > 0) {
             return true;
         }
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -104,8 +104,8 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "pmu: %s", desc->model != NULL ? desc->model : "unknown");
 
-    bsp_pmu_handle_t pmu = NULL;
-    esp_err_t ret = bsp_pmu_open(&pmu);
+    bsp_pmu_handle_t handle = NULL;
+    esp_err_t ret = bsp_pmu_open(&handle);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "open failed: %s", esp_err_to_name(ret));
         return;
@@ -113,33 +113,39 @@ void app_main(void)
 
     // ---- 1. 状态 ----
     bsp_pmu_status_t status = {0};
-    if (!wait_for_adc(pmu, &status)) {
+    if (!wait_for_adc(handle, &status)) {
         ESP_LOGW(TAG, "ADC never settled; voltage fields may read 0");
     }
-    ESP_LOGI(TAG, "vbus:        good=%d %.3f V", status.vbus_good,
-             (double)status.vbus_voltage_mv / 1000.0);
-    ESP_LOGI(TAG, "battery:     present=%d %d%% %.3f V", status.battery_present,
-             status.battery_percent, (double)status.battery_voltage_mv / 1000.0);
-    ESP_LOGI(TAG, "system:      %.3f V", (double)status.system_voltage_mv / 1000.0);
-    ESP_LOGI(TAG, "power state: %s", power_state_name(status.power_state));
-    ESP_LOGI(TAG, "charge state:%s", charge_state_name(status.charge_state));
-    ESP_LOGI(TAG, "die temp:    %.1f C", (double)status.pmu_temperature_c);
+    ESP_LOGI(TAG, "supply:      vbus_good=%d vbus=%.3f V sys=%.3f V",
+             status.supply.vbus_good,
+             (double)status.supply.vbus_voltage_mv / 1000.0,
+             (double)status.supply.system_voltage_mv / 1000.0);
+    ESP_LOGI(TAG, "battery:     present=%d %d%% %.3f V", status.battery.present,
+             status.battery.percent, (double)status.battery.voltage_mv / 1000.0);
+    ESP_LOGI(TAG, "power state: %s", power_state_name(status.charger.power_state));
+    ESP_LOGI(TAG, "charge state:%s", charge_state_name(status.charger.charge_state));
+    // 温度必须看 valid: 刚 open 时 ADC 还没转换完, celsius 会是 -1
+    if (status.temperature.valid) {
+        ESP_LOGI(TAG, "die temp:    %.2f C", (double)status.temperature.celsius);
+    } else {
+        ESP_LOGI(TAG, "die temp:    not ready yet (temperature.valid=false)");
+    }
 
     // ---- 2. 事件 (只看, 不清) ----
     // clear=false 只查看当前锁存位, 不消费; 可以反复读.
     bsp_pmu_event_t events = 0;
-    if (bsp_pmu_get_events(pmu, &events, false) == ESP_OK) {
+    if (bsp_pmu_get_events(handle, &events, false) == ESP_OK) {
         ESP_LOGI(TAG, "peek events (clear=false):");
         print_events(events);
     }
 
     // ---- 3. 事件 (读后清) ----
     // clear=true 消费本次返回的锁存位; 之后再读同一批事件就没了.
-    if (bsp_pmu_get_events(pmu, &events, true) == ESP_OK) {
+    if (bsp_pmu_get_events(handle, &events, true) == ESP_OK) {
         ESP_LOGI(TAG, "consumed events (clear=true):");
         print_events(events);
     }
-    if (bsp_pmu_get_events(pmu, &events, false) == ESP_OK) {
+    if (bsp_pmu_get_events(handle, &events, false) == ESP_OK) {
         ESP_LOGI(TAG, "events after consuming:");
         print_events(events);
     }
@@ -150,9 +156,9 @@ void app_main(void)
     //
     // ESP_LOGW(TAG, "cutting power in 3 s; the board will need a power key press to come back");
     // vTaskDelay(pdMS_TO_TICKS(3000));
-    // (void)bsp_pmu_power_off(pmu);
+    // (void)bsp_pmu_power_off(handle);
     // ESP_LOGW(TAG, "still running after power_off; the rail did not cut");
 
-    (void)bsp_pmu_close(pmu);
+    (void)bsp_pmu_close(handle);
     ESP_LOGI(TAG, "done");
 }
