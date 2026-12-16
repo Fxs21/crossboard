@@ -82,21 +82,21 @@ void app_main(void)
 }
 ```
 
-可直接参考可运行示例: `test/shell/main/test_shell.c`.
+可直接参考可运行示例: `examples/shell/main/example_shell.c`.
 该示例打印当前编译进来的 BSP board 名称, 注册 `/sdcard` 路径后从 `/` 启动 shell; SD 卡在运行 `sd mount` 时挂载, 未插卡不影响 `i2c_scan` 等其它命令.
 
 ### 多板型配套运行
 
-shell 的测试入口是 `test/shell`, 它不单独选择硬件, 板型由 `components/bsp` 的 Kconfig 决定. 用 `bsp.sh` 在 DoerS3 / AuraS3 之间切换:
+shell 的示例入口是 `examples/shell`, 它不单独选择硬件, 板型由 `examples/build.sh` 的第二个参数决定. 在 DoerS3 / AuraS3 之间切换:
 
 ```sh
-cd test
+cd examples
 
-./bsp.sh shell doer build flash monitor
-./bsp.sh shell aura build flash monitor
+./build.sh shell doer build flash monitor
+./build.sh shell aura build flash monitor
 ```
 
-`bsp.sh` 为每个 app 生成 app-local `sdkconfig` 和 `build/`, 并在切换 board 时自动清理两者, 不需要手工删除旧配置. AuraS3 通过板载 USB 直连时, 它会额外写入 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`, 让 `esp_console` REPL 走 USB Serial/JTAG 控制台.
+`build.sh` 为每个 app 生成 app-local `sdkconfig` 和 `build/`, 并在切换 board 时自动清理两者, 不需要手工删除旧配置. AuraS3 通过板载 USB 直连时, 它会额外写入 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`, 让 `esp_console` REPL 走 USB Serial/JTAG 控制台.
 
 启动后可先看日志里的 BSP board 名称, 再执行 `bsp_info` / `i2c_scan` 交叉确认.
 

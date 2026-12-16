@@ -14,14 +14,15 @@
 
 ## 已完成
 
-- `examples/` 示例工程落地: 每个模块一个独立工程, 统一入口 `examples/build.sh`, 约定见 `examples/README.md`. 双板 14 个示例全部构建通过.
+- `examples/` 示例工程落地: 每个模块一个独立工程, 统一入口 `examples/build.sh`, 约定见 `examples/README.md`. 当前 11 个示例 (`audio` `camera` `gnss` `i2c` `imu` `key` `pmu` `rtc` `sdcard` `shell` `ui`), 双板全部构建通过.
+- `display` / `backlight` / `touch` 三个示例已删除, 显示能力统一由 `ui` 演示: `bsp_ui_open()` 本身就组合了这三者, 单独再拆示例只重复同一套初始化.
 - AuraS3 前三个模块走完新式自检闭环,真机 `PASS` (2026-09-23, sha `99a464c`): `imu` 6/6,`sdcard` 8/8,`touch` 5/5;对应例程 `03_QMI8658`,`04_SD_MMC`,`07_Touch` 已核对删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
 - AuraS3 `display` 走完新式自检,真机 `PASS` (2026-09-24, sha `57e98bd`): 7/7,含 3 个人工项;期间修复 AuraS3 panel 引用计数 (close 未归零) 让重开拿到空 panel 的缺陷;例程 `05_LVGL_WITH_RAM` 同时覆盖 `ui`.
 - AuraS3 `backlight` 走完新式自检,真机 `PASS` (2026-09-24, sha `129b1ca`): 6/6,含 2 个人工项 (亮度分档, 0% -> 100% 恢复);期间修正 selftest 脏检查漏掉未跟踪文件的缺陷.
 - AuraS3 `ui` 走完新式自检,真机 `PASS` (2026-09-30, sha `0430fbb`): 6/6,含 1 个人工项 (内置 widgets demo 渲染完整, 触摸跟手);期间把 ui 改成全程只 open 一次,规避面板复位亮闪;例程 `05_LVGL_WITH_RAM` 已对照删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
 - AuraS3 `shell` 走完新式自检,真机 `PASS` (2026-09-30, sha `5f4674c`): 4/4;自检结束后 repl 保留供人工调试;期间 `bsp info` 补回 `audio` / `pmu` / `camera` 三行 desc.
 - AuraS3 `camera`,`gnss` 自检 app 落地,真机复跑按预期输出 `SKIP` (2026-09-30, sha `5f4674c`): camera 板上无, GNSS 模组未贴装.
-- AuraS3 `rtc` 走完新式自检闭环,真机 `PASS` (2026-09-30, sha `f54f62a`): 5/5;期间新增 `bsp_rtc` public API 和 `test/rtc`,例程 `02_PCF85063` 已对照删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
+- AuraS3 `rtc` 走完新式自检闭环,真机 `PASS` (2026-09-30, sha `f54f62a`): 5/5;期间新增 `bsp_rtc` public API 和 rtc 自检工程,例程 `02_PCF85063` 已对照删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
 - AuraS3 `audio` 走完新式自检闭环,真机 `PASS` (2026-10-08, sha `5b2bc27`): 10/10,1 项人工项 pending (台位未接喇叭, 响度待补测);期间把 audio 重做成会话模型 public API (三种 record mask, TDM 回采, full-duplex),例程 `06_I2SCodec` 已对照删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
 - AuraS3 `pmu` 走完新式自检闭环,真机 `PASS` (2026-10-08, sha `90dc3f7-dirty`): 7 项 0 失败 1 ignored (未接电池, 插拔电池项 pending);期间修复 `open` 失败未清空 `handle_out`,以及"新 `open` 后 ADC 首轮转换未完成即断言"两处缺陷;软件关机 USB 场景真机验证: 断电成功, 无自动回电, 关机后短按 `KEY2` 可开机;例程 `01_AXP2101` 已对照删除,结论见 `docs/hw/boards/auras3/truth_table.md` §14.
 - AuraS3 `i2c` 走完新式自检, 真机 `PASS` (2026-10-08, sha `acfcff3-dirty`): 4/4; 扫描到 7 个设备与 truth table I2C 清单一致; 该 app 兼作总线诊断入口, 完整扫描表随日志输出.
@@ -35,6 +36,10 @@
 - DoerS3 `camera` 复测 (2026-10-10, sha `d914bab`): 1/1 PASS, 干净 sha;200 帧取景通路零超时;取景方向 (例程设 `hmirror(1)`, 本仓库保持默认) 未目视裁决;例程 `07-lcd_camera` 已核对删除.
 - DoerS3 `gnss` 复测 (2026-10-10, sha `646235d`): 2/2 PASS, 干净 sha;P1 座模组, 室内无定位状态下持续输出 `GNRMC`/`GNVTG`/`GNGGA`/`GNGSA`;例程包无 GNSS 条目, 无删除项.
 - DoerS3 `shell` 复测 (2026-10-10, sha `d849d5e`): 4/4 PASS, 干净 sha;自检后 repl 保留供人工调试, `bsp info` 手工核对正常;至此阶段6除 `audio` 暂跳过外全部完成.
+- PMU 接口重构并真机验证 (2026-12-15, AuraS3): `bsp_pmu_status_t` 按 supply / battery / charger / temperature 四组划分, AXP2101 驱动同步分组; `bsp_pmu_event_t` 的常量由宏改为匿名枚举 (位掩码, 具名枚举会强制转换); 所有句柄参数统一命名 `handle`. 温度增加 `valid` 标志: ADC 通道在 open 后 短期内读到 0, 换算公式会把 0 映射成 385.7 C, 远超手册 5.1 的 -40~125 C 范围, 现在判为无效并给出 -1.0f, 调用方不必猜数值含义.
+- PMU `power_off()` 修正 (2026-12-15): `REG10H` 的 bit1 (Restart) 与 bit0 (Soft PWROFF) 都是 RWAC, 原实现读-改-写可能把残留的 Restart 位一起写回, 变成同时重启和关机; 现在写回前显式清除两个 RWAC 位.
+- PMU 电量计学习过程实测确认 (2026-12-15, AuraS3): 接上电池后 `battery_percent` 从 0 变为 97 再到 100, 说明 `REGA4H` 的 0 是"电量计尚未算出结果"而非"电池没电"; 该语义已写入 `bsp_pmu_battery_t` 注释.
+- `bsp_display_info_t` 改名为 `bsp_display_desc_t`, `bsp_display_get_info(handle)` 改为无参 `bsp_display_get_desc()`, 与其余十个外设的 `bsp_xxx_get_desc()` 统一.
 - 旧口径真机能力 (未按新式自检复测): DoerS3 audio.
 - camera viewfinder (capture -> byte-swap -> display) 连续通路真机通过.
 - 测量数据,日志和逐项细节见各板 truth table.
@@ -46,7 +51,7 @@
 - AuraS3 GNSS: 板上未贴模组,已按 `BSP_BOARD_UNSUPPORTED` 走共享 stub,不再作为待验证项;贴装模组后需恢复 `auras3/gnss.c` 并复测 baud / TX,RX 方向 / reset 极性.
 - AuraS3 audio 喇叭响度未验证: 台位未接喇叭, 自检人工项 pending;回采判据与喇叭无关, 接上喇叭后补测该人工项.
 - DoerS3 audio (含回采和 full-duplex) 未复测: board port 已对齐新设计, `supports_full_duplex` 暂为 `false`.
-- DoerS3 camera 取景方向未目视确认: 例程对 GC0308 设 `set_hmirror(1)`, 本仓库保持 sensor 默认;裁决: 跑 `test/camera` 时镜头对文字, 可读 = 默认正确, 左右反字 = 需补 hmirror.
+- DoerS3 camera 取景方向未目视确认: 例程对 GC0308 设 `set_hmirror(1)`, 本仓库保持 sensor 默认;裁决: 跑 `examples/camera` 时镜头对文字, 可读 = 默认正确, 左右反字 = 需补 hmirror.
 - AuraS3 触摸多点能力未真机确认,当前只承诺单点 (`max_points = 1`).
 - QMI8658 gyro 量程换算挂起 (2026-10-09): 驱动 enum 把 `CTRL3` 的 `gFS=100` 记为 `512dps`, 手册 Table 22 为 ±256dps; 若按手册, gyro 读数偏大约 2 倍; 先不改代码, 修复后需双板复测 `imu`.
 - TE wait 默认不启用,后续研究参考 `docs/hw/auras3-display-te.md`.
@@ -58,7 +63,7 @@
 1. 阶段4 (AuraS3 铺开): `pmu` 自检与 USB 场景软件关机,`i2c` 总线自检已完成;`gnss` 因模组未贴装退出支持面 (走共享 stub).
 2. 阶段5 (AuraS3 收尾): 每完成一个模块就走一次删除闭环;AuraS3 例程 `01`~`07` 已全部核对删除.
 3. 阶段6 (DoerS3): 复测完成 (`i2c`,`imu`,`sdcard`,`display`,`backlight`,`touch`,`ui`,`camera`,`gnss`,`shell` 全部走完闭环), 仅 `audio` 暂跳过 (回采和 full-duplex 未复测).
-4. PMU: 仅电池 / USB+电池两种供电场景的软件关机行为待电池到位后验证 (USB 场景已完成, 记录见 `docs/hw/auras3-pmu-key.md`);验证入口是 `test/pmu` 自检结束后的引导步.
+4. PMU: 仅电池 / USB+电池两种供电场景的软件关机行为待电池到位后验证 (USB 场景已完成, 记录见 `docs/hw/auras3-pmu-key.md`);验证入口见 `examples/pmu` 和 `docs/hw/auras3-pmu-key.md`.
 5. 确认 AXP2101 rail 到 `VCC3V3` / `VCCRTC` / 外设电源的映射;验证前不开放 DCDC/LDO control.
 6. AuraS3 GNSS 待硬件: 贴装模组后才能验证 `38400` baud,TX/RX 方向和 `GPS_RST` reset 极性.
 7. 例程目录 `docs/code/doers3/` 剩余 `04`/`05-audio`, 等 DoerS3 audio 复测后核对删除.

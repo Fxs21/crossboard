@@ -241,7 +241,7 @@ CONFIG_BSP_ENABLE_CAMERA
 
 - 不在 Kconfig 中配置每个 GPIO,屏幕尺寸,UART 口,I2C 地址或 codec 路径.
 - 可以用 Kconfig 选择重量级可选 capability 的编译开关,例如 `CONFIG_BSP_ENABLE_CAMERA`,用于避免非 camera app 强制链接 camera 依赖.
-- board choice 默认 DoerS3;test_app 通过 `bsp.sh` 显式写入,不依赖默认值.
+- board choice 默认 DoerS3;example 通过 `examples/build.sh` 显式写入, 不依赖默认值.
 
 原因:
 

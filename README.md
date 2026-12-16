@@ -35,7 +35,7 @@ BSP 已验证能力:
 
 逐项能力见 `docs/bsp/capabilities.md`;进度见 `docs/bsp/status.md`,真机结论和测量数据见各板 truth table.
 
-每个模块的验证入口是 `test/<module>/` 自检 app, 统一入口 `test/bsp.sh`;清单和使用方式见 `test/README.md`.
+每个模块的验证入口是 `examples/<module>/` 示例工程, 统一入口 `examples/build.sh`;清单和使用方式见 `examples/README.md`. 示例只演示用法不判通过, 结论记录在各板 truth table.
 
 ## 3. 仓库构成
 
@@ -45,7 +45,7 @@ sim/                  # PC 模拟器后端: 入口,SDL 显示/输入,模拟 HAL,
 main/                 # 板侧后端: 应用入口和板侧 HAL (待接入)
 components/bsp/       # 唯一对外交付组件: public API + board port + 私有 driver
 components/shell/     # 独立调试 shell,不属于 BSP
-test/                 # 板级自检工程,bsp.sh 为统一构建入口
+examples/             # 每个模块一个用法示例, build.sh 为统一构建入口
 docs/                 # 设计,状态,接入指南,硬件事实和板厂例程参考
 ```
 
@@ -78,12 +78,12 @@ source ~/esp/esp-idf/export.sh
 idf.py build
 ```
 
-板级自检 (推荐用于 BSP 验证):
+板级示例 (推荐用于 BSP 验证):
 
 ```sh
-cd test
-./bsp.sh <module> <aura|doer> build flash monitor
-# 例: ./bsp.sh display aura build flash monitor
+cd examples
+./build.sh <module> <aura|doer> build flash monitor
+# 例: ./build.sh ui aura build flash monitor
 ```
 
 PC 模拟器:
@@ -95,12 +95,12 @@ cmake --build sim/build
 ./sim/build/lvgl-sim                    # 需要图形环境 (WSLg 可用)
 ```
 
-BSP test app:
+BSP example app:
 
 ```sh
-cd test
-./bsp.sh ui doer build flash monitor
-./bsp.sh audio aura build flash monitor
+cd examples
+./build.sh ui doer build flash monitor
+./build.sh audio aura build flash monitor
 ```
 
 board 由 Kconfig 选择,见 `components/bsp/Kconfig`:

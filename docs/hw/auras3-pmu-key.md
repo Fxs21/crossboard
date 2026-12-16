@@ -117,11 +117,11 @@ Bring-up 期间曾临时打印 raw IRQ status,并已经确认以下 AXP2101 IRQ 
 | `INTSTS2` / `0x49` | `0x20` | battery insert | `BSP_PMU_EVENT_BATTERY_INSERT` |
 | `INTSTS3` / `0x4A` | `0x08` | charge start | `BSP_PMU_EVENT_CHARGE_START` |
 
-Bring-up 期间出现过 `AXP_IRQ=0` 但 `bsp_pmu_get_events()` 返回 0 的情况:AXP2101 `REG40H` 复位默认把所有 IRQ 源打开,gauge SOC 更新或 KEY2 按下/松开边沿这类未映射事件也会拉低 `AXP_IRQ`.当前 driver 在 open 时把 IRQ 使能显式收敛到事件表映射的位 (`REG40H`=0,`REG41H`=0xFC,`REG42H`=0x18),预期此后 `AXP_IRQ` 只会随已映射事件拉低;该预期未被 `test/pmu` 自检覆盖,待后续专门验证.当前 public API 已删除 raw `INTSTS` 寄存器字段,只保留稳定的板级状态和已映射事件.
+Bring-up 期间出现过 `AXP_IRQ=0` 但 `bsp_pmu_get_events()` 返回 0 的情况:AXP2101 `REG40H` 复位默认把所有 IRQ 源打开,gauge SOC 更新或 KEY2 按下/松开边沿这类未映射事件也会拉低 `AXP_IRQ`.当前 driver 在 open 时把 IRQ 使能显式收敛到事件表映射的位 (`REG40H`=0,`REG41H`=0xFC,`REG42H`=0x18),预期此后 `AXP_IRQ` 只会随已映射事件拉低;该预期当时未被 pmu 自检覆盖,待后续专门验证.当前 public API 已删除 raw `INTSTS` 寄存器字段,只保留稳定的板级状态和已映射事件.
 
 ## 已完成的 KEY2 真机验证
 
-使用 `test/pmu` 的 500ms 循环观察测试,已确认:
+使用 pmu 自检的 500ms 循环观察测试,已确认:
 
 - KEY2 按下边沿会产生 AXP2101 `INTSTS2=0x02`,当前不映射为 BSP event;
 - KEY2 松开边沿会产生 AXP2101 `INTSTS2=0x01`,当前不映射为 BSP event;
@@ -271,8 +271,8 @@ WSL + usbipd 环境下断电会让 USB 串口设备从 WSL 直接掉线,`idf.py 
 
 ## 建议调试流程
 
-1. 先运行 `test/pmu` 自检 (status 和事件部分).
+1. 先运行 `examples/pmu` (status 和事件部分).
 2. 确认 AXP2101 chip ID 和基本电压读数.
 3. 如需重新验证 KEY2/SYS_OUT 或 AXP_IRQ raw 电平,临时使用 board internal debug/test app,不要把 raw 字段加入 public PMU status.
 4. 在 `KEY2` 短按和长按后读取并清除 PMU events.
-5. software power-off 由 `test/pmu` 自检结束后的引导步触发;触发前确认 `KEY2` 可用作恢复手段.
+5. software power-off 需要手动调用 `bsp_pmu_power_off()`;触发前确认 `KEY2` 可用作恢复手段.
