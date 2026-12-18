@@ -8,18 +8,16 @@
 
 | 文档 | 内容 |
 |---|---|
-| `bsp/design.md` | BSP 结构,分层职责和 API 语义 |
-| `bsp/capabilities.md` | 能力承诺: 双板能力矩阵,public API 一览,不承诺边界 |
-| `bsp/status.md` | 进度: 已完成,未验证,暂停和下一步 |
+| `bsp/design.md` | BSP 结构,分层职责,API 和错误语义 |
+| `bsp/capabilities.md` | 能力承诺: 双板能力矩阵,public API 和不承诺边界 |
+| `bsp/status.md` | 进度: 已完成,未验证和下一步 |
 | `bsp/porting-guide.md` | 新增 board port 的接入指南 |
-| `bsp/error-contract.md` | 错误契约: 每个 public API 的失败路径和期望返回值 |
 | `bsp/audio.md` | 音频子系统: 信号链,通道模型,用法和已知边界 |
 | `hw/boards/<board>/truth_table.md` | 板级硬件事实和验证记录 |
 | `hw/boards/<board>/README.md` | 板级资料入口和官方来源 |
 | `code/<board>/README.md` | 板厂例程参考的提取范围和对应 BSP 能力 |
 | `hw/specs/README.md` | 器件资料索引 (datasheet,原理图,未入库参考) |
 | `hw/auras3-display-te.md` | AuraS3 TE 防撕裂实验记录 |
-| `hw/auras3-pmu-key.md` | AuraS3 PMU / KEY2 阶段性结论 |
 | `app/design.md` | xtrack App 层: 分层, 平台边界, 构建和依赖的两个来源 |
 | `app/status.md` | App 进度: 已完成, 已知限制和下一步 |
 | `app/coding-conventions.md` | xtrack 代码风格约定 |
@@ -32,11 +30,11 @@
 - truth table: 板级硬件事实 — pin,bus,芯片连接,待确认项和验证记录;板级事实的唯一出处.
 - `bsp/capabilities.md`: 对外承诺的唯一出处 — 已承诺和明确不承诺的边界.
 - `bsp/status.md`: 进度面 — 已完成,未验证,暂停和下一步;不重复承诺边界.
-- `bsp/design.md`: BSP 结构,分层职责和 API 语义.
+- `bsp/design.md`: BSP 结构,分层职责,API 和错误语义 (含参数/状态错误优先级).
 - `bsp/porting-guide.md`: board port 接入指南和每个文件的实现模板.
 - `bsp/audio.md`: 音频的硬件连接, 通道模型和用法; 能力承诺以 `bsp/capabilities.md` 为准.
 - `app/design.md` 和 `app/status.md`: App 层的结构与边界, 进度和已知限制;板级硬件事实仍以 truth table 为准.
-- 实验记录 (`hw/auras3-*.md`): 过程,取舍和理由;结论只写一次,不重复上面的承诺表.
+- 实验记录 (`hw/auras3-*.md`): 过程,取舍和理由;结论只写一次. AuraS3 PMU/AXP2101 细节并入 AuraS3 truth table §9.
 - `code/<board>/`: 板厂例程参考,第三方代码,不适用本仓库的 API 约束和文档风格规则.
 - `../AGENTS.md`: 协作规则;架构禁项, API 约束和 App 层边界以 §3, §4 为准.
 
@@ -57,5 +55,5 @@ components/shell/                # 可选调试组件,BSP 不依赖它
 ## 验证入口
 
 示例的使用方式, 目录约定和板级差异见 `examples/README.md`;统一入口是 `examples/build.sh`.
-每个模块一个独立示例 (`./build.sh <module> <board>`), 演示 public API 的用法, 不做断言、不判 PASS/FAIL.
+每个模块一个独立示例 (`./build.sh <module> <board>`), 演示 public API 的用法, 不做断言, 不判 PASS/FAIL.
 验收结论记录在各板 truth table 的验证章节.

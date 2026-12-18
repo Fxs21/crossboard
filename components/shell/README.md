@@ -3,7 +3,7 @@
 `shell` 是一个基于 ESP-IDF `esp_console` 的轻量命令行组件.
 它提供最小文件系统浏览能力和可选 BSP 调试命令, 适合在串口或 USB 控制台做板级调试.
 
-它不是 BSP: BSP 不依赖 shell, 根应用也不必依赖 shell; shell 通过 BSP public API 暴露调试命令, 用于自己的 `test_app` 或临时调试应用.
+它不是 BSP: BSP 不依赖 shell, 根应用也不必依赖 shell; shell 通过 BSP public API 暴露调试命令, 用于自己的本地调试固件或临时验证程序.
 
 ## 1. 当前能力范围
 
@@ -40,7 +40,7 @@
 - `sd info`: 打印已挂载卡片的完整信息; 需先 `sd mount`, 不会隐式挂载
 - `sd fs [mount_path]`: 打印文件系统容量信息
 
-设计原则: shell 只保留简单 I2C/UART 外设 (IMU/Touch/GNSS) 和通用调试命令 (backlight/SD). display, camera, audio, PMU 等复杂外设应使用对应的 `test_app` 验证.
+设计原则: shell 只保留简单 I2C/UART 外设 (IMU/Touch/GNSS) 和通用调试命令 (backlight/SD). display, camera, audio, PMU 等复杂外设应使用对应的 `examples/<module>` 验证.
 
 ## 2. 路径与挂载模型
 

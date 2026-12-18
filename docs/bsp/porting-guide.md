@@ -32,7 +32,7 @@ src/boards/<board>/
 当前已有的 board port:
 
 - `doers3`: ST7789 SPI display, FT6336 touch, PCA9557 IOEXP, LEDC backlight, SDMMC 1-bit, QMI8658 IMU, ES8311+ES7210 audio, GC0308 camera, MAX-M10S GNSS
-- `auras3`: CO5300 QSPI display, CST9217 touch, TCA9554 IOEXP, CO5300 cmd brightness, SDMMC 1-bit, QMI8658 IMU, ES8311+ES7210 audio, LC76GABMD GNSS, AXP2101 PMU
+- `auras3`: CO5300 QSPI display, CST9217 touch, TCA9554 IOEXP, CO5300 cmd brightness, SDMMC 1-bit, QMI8658 IMU, ES8311+ES7210 audio, AXP2101 PMU (GNSS 硬件不支持)
 
 ## 2. board.cmake
 
@@ -285,9 +285,9 @@ struct bsp_audio_s {
 - close: `uart_driver_delete()`
 - read: `uart_read_bytes()`
 - read 返回 `ESP_OK` 加真实长度;一字节都没读到返回 `ESP_ERR_TIMEOUT` (见 `docs/bsp/design.md` §2)
-- 如果 GNSS 需要通过 IOEXP 释放 reset (AuraS3), 在 open 中 acquire IOEXP 并释放 reset, close 中 release
+- 如果目标板的 GNSS 需要通过 IOEXP 释放 reset, 在 open 中 acquire IOEXP 并释放 reset, close 中 release
 
-参考: `doers3/gnss.c` (纯 UART), `auras3/gnss.c` (+ IOEXP reset).
+参考: `doers3/gnss.c` (纯 UART). AuraS3 硬件不支持 GNSS, 走 shared stub.
 
 ## 12. 可选: IOEXP (internal/<board>_ioexp.c/h)
 
@@ -357,7 +357,7 @@ static inline esp_err_t <board>_ioexp_set_audio_pa(bool on) {
 无 camera 的板用 `src/common/unsupported/camera_unsupported.c` (返回 `ESP_ERR_NOT_SUPPORTED`).
 
 Camera 是可选 build capability, board.cmake 中通过 `if(CONFIG_BSP_ENABLE_CAMERA)` 条件编译.
-启用 camera 的 test_app (如 camera test_app) 还需在 app-local `main/idf_component.yml` 中声明 `espressif/esp32-camera` 依赖,并在 `sdkconfig.defaults` 中设置 `CONFIG_BSP_ENABLE_CAMERA=y`.
+启用 camera 的示例 (例如 `examples/camera`) 还需在 app-local `main/idf_component.yml` 中声明 `espressif/esp32-camera` 依赖,并在 `sdkconfig.defaults` 中设置 `CONFIG_BSP_ENABLE_CAMERA=y`.
 
 参考: `doers3/camera.c`.
 
@@ -369,7 +369,7 @@ Camera 是可选 build capability, board.cmake 中通过 `if(CONFIG_BSP_ENABLE_C
 
 - common source 列表 (`src/common/bsp_i2c.c`, `src/common/ui.c`, `src/common/sdcard.c`, `src/common/audio.c`, `src/common/lvgl/*`)
 - priv_include_dirs 列表 (`src`, `src/common`, `src/common/lvgl`, `src/drivers/*`)
-- priv_requires 列表 (`driver`, `esp_lcd`, `esp_timer`, `fatfs`, `freertos`, `sdmmc`);`esp_driver_i2c` 与 `lvgl__lvgl` 在 public `REQUIRES` 中
+- priv_requires 列表 (`esp_driver_gpio`, `esp_driver_i2s`, `esp_driver_ledc`, `esp_driver_spi`, `esp_driver_uart`, `esp_driver_sdmmc`, `esp_lcd`, `esp_timer`, `fatfs`, `freertos`, `sdmmc`); `esp_driver_i2c` 与 `lvgl__lvgl` 在 public `REQUIRES` 中
 
 新增 board 时只需要:
 
@@ -387,7 +387,7 @@ config BSP_BOARD_<BOARD>
 
 ### 14.3. 验证
 
-board port 完成后,先跑 `tools/check.sh`,再按 `docs/README.md` 的验证入口对每个 app 和每块板构建一遍;所有 test_app 应该能成功构建.
+board port 完成后,先跑 `tools/check.sh`,再按 `docs/README.md` 的验证入口对每个示例和每块板构建一遍;所有示例应该能成功构建.
 
 ## 15. 关键约束
 

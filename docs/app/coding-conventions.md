@@ -9,7 +9,7 @@
 | 元素 | 示例 |
 |------|------|
 | 函数 | `account_publish`, `dbl_buf_init` |
-| 类型（typedef） | `account_t`, `page_manager_t`, `account_err_t` |
+| 类型 (typedef) | `account_t`, `page_manager_t`, `account_err_t` |
 | 枚举类型 | `account_event_t`, `account_err_t` |
 | 枚举值 | `ACCOUNT_EVENT_PUB_PUBLISH`, `ACCOUNT_OK` |
 | 结构体字段 | `write_index`, `read_available` |
@@ -18,7 +18,7 @@
 
 ## 指针声明
 
-指针星号附加在名字（函数名 / 参数名 / 变量名）一侧, 而不是类型名一侧.
+指针星号附加在名字 (函数名 / 参数名 / 变量名) 一侧, 而不是类型名一侧.
 
 ```c
 // 正确
@@ -104,11 +104,11 @@ void pingpong_buffer_init(pingpong_buffer_t * ppbuf, void * buf0, void * buf1);
 
 - 一个模块一个 `.h` + 一个 `.c`
 - 结构体定义和 API 声明放在 `.h`, 实现放在 `.c`
-- **每个 struct 类型必须附带 `typedef`**, 且 `struct` 标签名与 `typedef` 名一致（不加 `_s` 后缀）
+- **每个 struct 类型必须附带 `typedef`**, 且 `struct` 标签名与 `typedef` 名一致 (不加 `_s` 后缀)
 
 ```c
 // 正确 — struct 标签与 typedef 同名
-typedef struct dc_t dc_t;          // 前向声明（解决循环依赖）
+typedef struct dc_t dc_t;          // 前向声明 (解决循环依赖)
 struct dc_t { int count; };        // 完整定义
 
 // 错误 — _s 后缀多余
@@ -116,7 +116,7 @@ typedef struct dc_data_s dc_data_t;
 struct dc_data_s { int count; };
 ```
 
-struct 的 `typedef` 在 `.h` 中紧跟在 include 之后、API 声明之前。如果存在循环依赖（如 `account_t` 和 `dc_t` 互相引用），前向声明 + typedef 放在前置类型定义之前。
+struct 的 `typedef` 在 `.h` 中紧跟在 include 之后, API 声明之前. 如果存在循环依赖 (如 `account_t` 和 `dc_t` 互相引用), 前向声明 + typedef 放在前置类型定义之前.
 
 ## 内存模型
 
@@ -142,8 +142,8 @@ static account_t g_pool[MAX_ACCOUNTS];
 
 ## 语言特性
 
-- 使用 C99/C11 标准（ESP-IDF 默认 gnu11，全兼容）
+- 使用 C99/C11 标准 (ESP-IDF 默认 gnu11, 全兼容)
 - 使用 `stdint.h` 的定长类型 (`uint32_t`, `int8_t` 等)
 - 使用 `stddef.h` 的 `size_t`
-- `bool` 类型（`<stdbool.h>`）仅在语义为"是/否"查询的函数中使用, 错误码统一用 `int` (`res_code_t`)
+- `bool` 类型 (`<stdbool.h>`) 仅在语义为"是/否"查询的函数中使用, 错误码统一用 `int` (`res_code_t`)
 - 使用 `//` 单行注释和 `/* */` 多行注释, 风格不限

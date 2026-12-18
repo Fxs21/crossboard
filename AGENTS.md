@@ -9,7 +9,7 @@
 ## 2. 工作方式
 
 - 优先简单,直接,可解释的实现,不为了"未来可能需要"提前做复杂抽象.
-- 公共 API 允许破坏性调整,不需要保留历史兼容层. 破坏性调整必须同步更新所有引用旧符号的位置,包括 `docs/bsp/`,`README.md`,`AGENTS.md`,test_app,shell 命令和 `tools/check.sh`;改动前用 `rg` 搜旧符号名逐个确认,退役符号加进 `tools/check.sh` 的旧符号表.
+- 公共 API 允许破坏性调整,不需要保留历史兼容层. 破坏性调整必须同步更新所有引用旧符号的位置,包括 `docs/bsp/`,`README.md`,`AGENTS.md`,`examples/`,shell 命令和 `tools/check.sh`;改动前用 `rg` 搜旧符号名逐个确认,退役符号加进 `tools/check.sh` 的旧符号表.
 - 除非用户明确要求修改代码或文档,否则先分析问题,提出方案和建议,不主动改文件.
 - 用户设定的长期项目规则应同步到 `AGENTS.md`;临时任务进度和一次性讨论不写入.
 - 遇到不明确,存在明显取舍或可能影响后续架构的问题时,应主动询问用户,而不是自行拍板;如果已有更合适的最佳实践,应说明原因并给出建议,由用户决定是否采用.
@@ -20,7 +20,7 @@
 - 核心 BSP API 只暴露 `esp_err_t`,基础 C 类型,BSP 自有 `struct` / `enum`.
 - 核心 BSP API 不直接暴露 ESP-IDF,LVGL 或第三方 driver 类型.
 - 公共 API 不能被任何一块板的私有细节污染.
-- 如确需暴露原生对象,只能作为明确命名的 integration / escape hatch. 当前只有两个: `bsp_ui_get_lvgl_display()` 暴露 LVGL 类型,`bsp_i2c_acquire()` 暴露原生 I2C bus handle;新增或删除例外必须同时更新本条和 `tools/check.sh` 的白名单.
+- 如确需暴露原生对象,只能作为明确命名的 integration / escape hatch. 当前有三处: `bsp_ui_get_lvgl_display()` 和 `bsp_ui_get_lvgl_indev()` 暴露 LVGL 类型,`bsp_i2c_acquire()` 暴露原生 I2C bus handle;新增或删除例外必须同时更新本条和 `tools/check.sh` 的白名单.
 - 公开头文件的 include 边界由 `tools/check.sh` 强制: 除上述例外,只允许 C 标准库头,其他 BSP 公开头和 `esp_err.h`.
 - 外设生命周期优先使用 `open/close`;运行态操作使用清楚的动词,例如 `read/write/start/stop/capture/release`.
 - 不做 runtime registry,不做通用 `bsp_hal_*`,不做大 `boarddb`,不做运行时 board detect.
@@ -50,7 +50,7 @@
 
 ## 6. 验证原则
 
-- 每个模块一个独立 `examples/<module>` 示例, 演示 public API 的用法;示例不做断言、不判 PASS/FAIL.
+- 每个模块一个独立 `examples/<module>` 示例, 演示 public API 的用法;示例不做断言, 不判 PASS/FAIL.
 - 示例必须按 `desc->present` 做运行态分支, 板子上没有该外设时打印一行说明并返回, 不要硬 open.
 - 需要自动化判据的场景另写验证程序, 不要往示例里加断言; 验收结论以 truth table 里的记录为准.
 - shell 只保留调试能力 (信息查询,寄存器/总线读写),不承担硬件验收,也不作为任何模块的通过判据.

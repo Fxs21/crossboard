@@ -25,7 +25,7 @@
 | I2C 地址 | ES8311 `0x18` / ES7210 `0x40` | ES8311 `0x18` / ES7210 `0x41` |
 | PA 控制 | `GPIO46` 直连 NS4150B | PCA9557 `IO1` |
 | 回采 | ES8311 `OUTP/OUTN` -> ES7210 `MIC3P/MIC3N` | 同左 (经 `R34/R35=0R`) |
-| 音频复测状态 | full-duplex 和回采真机 `PASS` | 未按新式自检复测 |
+| 音频复测状态 | full-duplex 和回采真机 `PASS` | 未按新流程复测 |
 
 ## 2. 通道模型
 
@@ -78,4 +78,4 @@ bsp_audio_close(audio);
 
 - 不提供 AEC 算法, 只提供回采通道作为参考信号.
 - AuraS3 喇叭响度未验证 (台位未接喇叭); 回采判据与喇叭无关.
-- DoerS3 代码已对齐同一设计, 但音频未按新式自检复测, `supports_full_duplex` 暂为 `false`.
+- DoerS3 代码已对齐同一设计, 但音频未按新流程复测, `supports_full_duplex` 暂为 `false`.

@@ -5,36 +5,25 @@
 ## 1. 目录结构
 
 ```text
-components/
-  bsp/
-    include/                # app 可见 API
-    src/common/             # 真正跨板复用的组合逻辑
-    src/common/unsupported/ # 能力缺席时的共享默认实现
-    src/boards/doers3/      # DoerS3 board port
-    src/boards/auras3/      # AuraS3 board port
-    src/drivers/            # BSP 私有 IC driver
-  shell/                    # 非 BSP,独立调试组件
-examples/                   # 每个模块一个用法示例, build.sh 为统一入口
+components/bsp/include/             # app 可见 API
+components/bsp/src/common/          # 跨板复用组合逻辑
+components/bsp/src/common/unsupported/ # 能力缺席的共享 stub
+components/bsp/src/boards/<board>/  # board port
+components/bsp/src/drivers/         # BSP 私有 IC driver
+components/shell/                   # 独立调试组件, 不属于 BSP
+examples/                           # 每个模块一个示例, build.sh 为入口
 ```
 
-基本规则:
-
-- `include/` 只放公开 API.
-- `src/boards/<board>/` 放板级实现,pin mapping,bus 装配和 power/reset 时序.
-- `src/boards/<board>/board.cmake` 声明该 board 实现的能力及其 source manifest;未声明的能力由 CMake 兜底到 `src/common/unsupported/`.
-- `src/drivers/` 放可复用但不公开的小芯片 driver.
-- `src/common/` 只放真正跨板复用的组合逻辑,不放某块板专用的临时实现.
-- `src/common/unsupported/` 放能力缺席时的共享默认实现 (`desc.present = false`,API 返回 `ESP_ERR_NOT_SUPPORTED`),每个可能缺席的公开能力至多一份;不允许"既无实现又无兜底"的能力留到链接期.
-- `examples/` 用公开 API 演示 BSP 能力; 示例不做断言, 判据由人看结果.
-- `components/shell/` 非 BSP 的独立调试组件,不属于 BSP 交付面.
+- board port 文件, pin 规则和新增 board 的步骤见 `docs/bsp/porting-guide.md`.
+- 分层边界和禁项以 `AGENTS.md` §3, §4 为准, 本文只补充 API 语义.
 
 ## 2. 公共 API 语义约定
 
 公共 API 的通用规则见 `AGENTS.md` §3;本节只记录 API 的具体语义约定.
 
 - 当前 UI 只支持 LVGL,不设计多 UI backend;允许 `bsp_ui_*` 暴露 LVGL 类型,但函数名必须明确带 `lvgl`.
-- I2C bus 是另一处具名例外: `bsp_i2c_acquire()` 返回原生 `i2c_master_bus_handle_t`,公开它的理由是防止 app 在同一组 pin 上另开第二条 bus. bus 的 port,pin 和参数属于 board truth,留在 `src/common/bsp_i2c_internal.h`.
-- `open()` 在验证输出指针后必须先将 `*handle_out` / `*xxx_out` 置为 `NULL`;失败返回时调用者不得保留旧 handle;同一外设重复 `open()` 返回 `ESP_ERR_INVALID_STATE`,不隐式返回第二个 handle.
+- `bsp_i2c_acquire()` 是暴露 ESP-IDF 原生类型的具名例外,返回 `i2c_master_bus_handle_t`,避免 app 在同一组 pin 上另开第二条 bus; bus 的 port/pin/参数属于 board truth,留在 `src/common/bsp_i2c_internal.h`.
+- `open()` 在验证输出指针后必须先将 `*handle_out` / `*xxx_out` 置为 `NULL`;失败返回时调用者不得保留旧 handle;同一外设重复 `open()` 返回 `ESP_ERR_INVALID_STATE`,不隐式返回第二个 handle. 错误优先级为参数 `ESP_ERR_INVALID_ARG` > 状态 `ESP_ERR_INVALID_STATE` > 能力缺失 `ESP_ERR_NOT_SUPPORTED`.
 - `open()` 失败必须回滚到未打开状态.
 - `close(NULL)` 是调用参数错误,统一返回 `ESP_ERR_INVALID_ARG`;`handle` 在 `close()` 后立即失效,不承诺重复 `close()` 幂等.
 - `start` / `stop` 是幂等运行态操作,重复调用返回 `ESP_OK`;生命周期严格性只针对 `open` / `close`.
@@ -45,27 +34,11 @@ examples/                   # 每个模块一个用法示例, build.sh 为统一
 
 ## 3. Board Port 职责
 
-每块板子实现同一组公开 BSP API,但内部可以完全不同. 通用约束见 `AGENTS.md` §4.
-
-board port 负责:
-
-- GPIO / bus / chip address 映射,以及 I2C,SPI,I2S,UART,SDMMC 等 bus 的生命周期.
-- power enable,reset,mute,backlight,IOEXP 默认电平等板级时序.
-- 多外设共享 bus 或共享控制脚时的引用计数和状态管理.
-- 将私有 chip driver 组合成面向 app 的 BSP 语义.
-- 声明本板接入的能力: `board.cmake` 登记实现,缺口登记到 `BSP_BOARD_UNSUPPORTED` 由 CMake 兜底;`desc.present` 与实现一致.
-
-board port 的实现细节只存在于 `src/boards/<board>/` 内,不进入公共 API.
+board port 负责 GPIO/bus/地址映射, power/reset/IOEXP 时序, 共享资源引用计数, 把私有芯片 driver 组合成 public API, 并用 `board.cmake` 声明本板支持的能力 (`BSP_BOARD_UNSUPPORTED` 由 CMake 兜底到 shared stub). 细节只留在 `src/boards/<board>/`, 不进入公共 API. 实现模板见 `docs/bsp/porting-guide.md`.
 
 ## 4. Private Driver 职责
 
-`src/drivers/` 放 BSP 私有小芯片 driver,通用规则见 `AGENTS.md` §4.
-
-driver 与 board port 的分工:
-
-- driver 只处理芯片级事实: 寄存器读写,初始化序列,格式配置,power/mute/reset 等最小状态控制.
-- driver 不感知板级事实: pin,bus 选择,地址,power sequence 中的 GPIO/IOEXP 组合都由 board port 传入.
-- driver 不承载 app 语义,不为了跨芯片统一做抽象.
+driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 power/mute/reset), 不感知 pin/bus/地址等板级事实, 也不承载 app 语义; 这些由 board port 负责并传入.
 
 ## 5. Common Layer 职责
 
@@ -122,7 +95,7 @@ driver 与 board port 的分工:
 - `bsp_i2c_scan()` 和 `bsp_i2c_probe()` 面向 app 诊断,只表达 7-bit address,不允许 app 自己选择 board pin.
 - `bsp_i2c_probe()` 和 `bsp_i2c_scan()` 自带 acquire/release,调用者不需要先 acquire.
 - `bsp_i2c_acquire()` 是唯一入口: 首次调用时创建 bus,后续递增 refcount. 调用者必须配对 `bsp_i2c_release()`.
-- `bsp_i2c_acquire()` 是 public API 中唯一暴露 ESP-IDF 类型的逃生舱,供 app 挂接自己的 I2C 器件;不要为一个便利接口再扩大这个例外.
+- `bsp_i2c_acquire()` 是 public API 中唯一暴露 ESP-IDF 类型的 escape hatch,供 app 挂接自己的 I2C 器件;不要为一个便利接口再扩大这个例外.
 - app 若要访问板载芯片,仍应优先使用对应 BSP 外设 API,不要绕过 BSP 直接操作板载 device address.
 
 ### SD Card
@@ -250,40 +223,17 @@ CONFIG_BSP_ENABLE_CAMERA
 - 配置项过多会让 BSP 变成半成品 board database.
 - app 只应选择目标 board,而不是重新描述硬件.
 
-## 10. Test App 规则
+## 10. 示例工程规则
 
-示例的使用方式和依赖边界见 `AGENTS.md` §6 和 `examples/README.md`;本节只列工程机制.
-
-规则:
-
-- 构建入口统一使用 `examples/build.sh`.
-- 每个 app 只维护一个 `sdkconfig.defaults`,一个真实 `sdkconfig`,一个 `build/`.
-- board 选择由 wrapper 写入 app-local `sdkconfig`.
-- 同一个 app 切换 board 时,wrapper 自动清理 `sdkconfig` 和 `build/`.
-- 需要硬件动作的测试在日志中明确提示,不把人工步骤藏进 BSP 代码.
-- 无法自动判定的测试应输出足够数据,供人工判断.
-- 需要额外 managed component 的 app 在自己的 `main/idf_component.yml` 声明依赖,例如 camera app 的 `espressif/esp32-camera`.
-- 删除或暂停的实验能力不保留长期 test_app 噪声.
-
-验证入口和使用方式见 `examples/README.md`.
+示例的使用方式和依赖边界见 `AGENTS.md` §6 和 `examples/README.md`. 构建入口统一为 `examples/build.sh`; 每个示例维护自己的 `sdkconfig.defaults`, `sdkconfig` 和 `build/`, 切换 board 时由 wrapper 自动清理. 需要额外 managed component 的示例在自己的 `main/idf_component.yml` 声明依赖.
 
 ## 11. Shell 调试边界
 
-shell 用于手动 bring-up/debug,不是 BSP public API 的替代品.
-
-当前原则:
-
-- shell 命令只调用 BSP public API.
-- `i2c scan` 这类诊断命令也应走 BSP public diagnostic API,避免 shell 复制 board pin/port.
-- 当前命令清单和用法见 `components/shell/README.md`.
-- shell 不恢复 display `fill` / `colorbars` 命令,避免把 board-native display byte order 变成应用语义.
-- 若某个调试能力需要 board-private hook,应先讨论是否值得进入 public API 或 test_app,不要直接让 shell include board private header.
+shell 只用于手动 bring-up/debug, 命令只调用 BSP public API, 不承担验收. 当前命令清单见 `components/shell/README.md`; 需要 board-private hook 的调试能力应进入 public API 或临时验证程序, 不要让 shell include board private header.
 
 ## 12. 演进策略
 
-- 设计期允许破坏性调整 API,优先把接口形态做对.
-- 稳定后新增能力优先 additive,避免无意义 churn.
-- 先实现真实需要的最小能力,再按实际需求扩展.
-- 未确认的硬件事实不进入稳定 API;记录位置和同步规则见 `AGENTS.md` §6 和 §7.
-- 实验能力优先放在内部实现或临时 test_app 中验证,确认后再设计公共 API.
-- 如果抽象让代码更难解释,调试或验证,应退回更直接的实现.
+- 设计期允许破坏性调整 API; 稳定后优先 additive.
+- 未确认的硬件事实不进入稳定 API.
+- 实验能力先放在内部实现或临时验证程序, 确认后再设计公共 API.
+- 如果抽象让代码更难解释, 调试或验证, 应退回更直接的实现.
