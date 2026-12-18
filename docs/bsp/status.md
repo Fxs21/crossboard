@@ -40,14 +40,17 @@
 - PMU `power_off()` 修正 (2026-12-15): `REG10H` 的 bit1 (Restart) 与 bit0 (Soft PWROFF) 都是 RWAC, 原实现读-改-写可能把残留的 Restart 位一起写回, 变成同时重启和关机; 现在写回前显式清除两个 RWAC 位.
 - PMU 电量计学习过程实测确认 (2026-12-15, AuraS3): 接上电池后 `battery_percent` 从 0 变为 97 再到 100, 说明 `REGA4H` 的 0 是"电量计尚未算出结果"而非"电池没电"; 该语义已写入 `bsp_pmu_battery_t` 注释.
 - `bsp_display_info_t` 改名为 `bsp_display_desc_t`, `bsp_display_get_info(handle)` 改为无参 `bsp_display_get_desc()`, 与其余十个外设的 `bsp_xxx_get_desc()` 统一.
+- PMU USB 插拔事件与电池场景真机验证 (2026-12-16, SD 卡日志): 拔 USB 锁存 `VBUS_REMOVE`, 插回锁存 `VBUS_INSERT` + `CHARGE_START`, 供电状态按预期从 USB 切到电池再切回; USB+电池下长按 PWR 关机/短按开机, 两次开机间隙 RTC 各走 8 s (装电池后 RTC 跨系统关机保持走时); 电池保持连接时 `battery_percent` 前后都是 100%, 用户确认早前 100% -> 71% -> 100% 是拔插电池让电量计重新学习, 关机本身不会让估算归零. 方法为临时固件 + SD 卡日志, 未入库.
+- PMU 仅电池下 PWR 长按关机验证 (2026-12-18, `/sdcard/pmu_btn.csv`): 拔 USB 后 `vbus_good`=0 / discharging / sys ~4140 mV; 长按 PWR 锁存 `POWER_KEY_LONG` (0x80) 后日志继续 4.086 s 停止, 无自动回电; 短按 PWR 开机, boot 间隙 RTC +12 s; 期间插 USB 锁存 `CHARGE_START|VBUS_INSERT` (0x11) 并进 CC/CV/done.
+- PMU 软件关机三场景真机验证 (2026-12-17, SD 卡日志 `/sdcard/pmu_off.csv`): 临时固件在 `POWER_KEY_SHORT` 事件时调用 `bsp_pmu_power_off()`, 调用前 fsync+fclose 日志并写 `# POWEROFF_REQ`; USB+电池 (rtc 00:01:22) 与仅电池 (rtc 00:01:53) 两次调用后无 `# POWEROFF_RETURNED`、无自动回电, 用户停约 10 s 后短按 PWR 开机; 每次开机 `# CLEAR ev=0`. 同日志确认: 冷启动首 2 行 `temperature.valid=0` / `celsius=-1.0` / `sys=0` (约 1 s 后 valid=1); 充电 97%->100% 完成时锁存 `CHARGE_DONE` (0x20); 插 USB 瞬间有 `0x12` + vbus 16369 瞬态后转 `0x11`. 方法为临时固件 + SD 卡日志, 未入库.
+- AXP2101 电源树核对 (2026-12-17, 原理图 page 1): 仅 DCDC1→`VCC3V3` 和 ALDO1→`A3V3` 接负载; 充电 buck (SW/LP2/RP2)→`VSYS`/`PS`; DCDC2~4/ALDO2~4/BLDO/CPUSLDO/DLDO 未接负载; TS 经 RP4 10K 热敏电阻到 GND (板上确有 NTC); PWROK→ESP32-S3 `CHIP_PU`. 详见 truth table §9.
+- PMU 事件分发定案 (2026-12-18): 保持轮询、app 侧回调. `AXP_IRQ` 只接 TCA9554 P5, 无 SoC GPIO 中断线; BSP 不新增回调或后台任务, app 自行按 100~500 ms 轮询 `get_events(handle, &ev, true)` 并分发. 当前仓库内只有 `examples/pmu` 使用 get_status/get_events; xtrack 的 `hal_power_get_info()` 尚未在板侧实现. 详见 docs/bsp/design.md.
 - 旧口径真机能力 (未按新式自检复测): DoerS3 audio.
 - camera viewfinder (capture -> byte-swap -> display) 连续通路真机通过.
 - 测量数据,日志和逐项细节见各板 truth table.
 
 ## 未验证 / 暂停
 
-- AuraS3 `pmu` 电池相关项未验证: 无电池, 自检插拔电池项 `IGNORE`;软件关机只验证了 USB 场景, 仅电池与 USB+电池场景待电池到位.
-- AuraS3 `pmu` VBUS_INSERT/REMOVE 事件未验证: USB 串口同时供电和出日志, 制造不了 VBUS 拔插; 需要电池供电 + 独立日志通道的台位.
 - AuraS3 GNSS: 板上未贴模组,已按 `BSP_BOARD_UNSUPPORTED` 走共享 stub,不再作为待验证项;贴装模组后需恢复 `auras3/gnss.c` 并复测 baud / TX,RX 方向 / reset 极性.
 - AuraS3 audio 喇叭响度未验证: 台位未接喇叭, 自检人工项 pending;回采判据与喇叭无关, 接上喇叭后补测该人工项.
 - DoerS3 audio (含回采和 full-duplex) 未复测: board port 已对齐新设计, `supports_full_duplex` 暂为 `false`.
@@ -55,16 +58,15 @@
 - AuraS3 触摸多点能力未真机确认,当前只承诺单点 (`max_points = 1`).
 - QMI8658 gyro 量程换算挂起 (2026-10-09): 驱动 enum 把 `CTRL3` 的 `gFS=100` 记为 `512dps`, 手册 Table 22 为 ±256dps; 若按手册, gyro 读数偏大约 2 倍; 先不改代码, 修复后需双板复测 `imu`.
 - TE wait 默认不启用,后续研究参考 `docs/hw/auras3-display-te.md`.
-- AuraS3 RTC 掉电保持未验证: 板上无备份电池 (`VBACKUP` 接 `VBAT2`),拔电丢时是预期行为,装电池后补测.
+- AuraS3 `pmu` AXP_IRQ 收敛未单独验证: driver `open` 时把 IRQ 使能收敛到映射位 (`REG40H`=0, `REG41H`=0xFC, `REG42H`=0x18), 预期 `AXP_IRQ` 只随已映射事件拉低; 12-16/12-17/12-18 的 SD 日志验证了 `get_events()` 事件位, 但没有同步读 TCA9554 P5 的 raw `AXP_IRQ` 电平. 需要临时固件同时记录 `SYS_OUT`/`AXP_IRQ` 才能确认.
+- AuraS3 RTC 无电池时的掉电保持未验证: 装电池时跨系统关机走时已验证 (2026-12-16 两次 PWR 关机间隙各 +8 s; 2026-12-17 两次软件关机间隙 +11 s / +10 s); 板上无独立备份电池, VBACKUP 只接网络 VBAT2 (对照表名 CHG RTC), 无电池时拔 USB 预期丢时.
 - `key`: DoerS3 通过 (`examples/key` 人工确认电平正常), 例程 `01-boot_key` 已按删除闭环删除;AuraS3 实测异常 —— `GPIO0` 恒为高, 按键无响应, 软件原因已排除, 待万用表确认 Key1 是否虚焊/损坏, 详见 `docs/hw/boards/auras3/truth_table.md` §2.2.
 
 ## 下一步
 
-1. 阶段4 (AuraS3 铺开): `pmu` 自检与 USB 场景软件关机,`i2c` 总线自检已完成;`gnss` 因模组未贴装退出支持面 (走共享 stub).
+1. 阶段4 (AuraS3 铺开): `pmu` 自检与软件关机三场景,`i2c` 总线自检已完成;`gnss` 因模组未贴装退出支持面 (走共享 stub).
 2. 阶段5 (AuraS3 收尾): 每完成一个模块就走一次删除闭环;AuraS3 例程 `01`~`07` 已全部核对删除.
 3. 阶段6 (DoerS3): 复测完成 (`i2c`,`imu`,`sdcard`,`display`,`backlight`,`touch`,`ui`,`camera`,`gnss`,`shell` 全部走完闭环), 仅 `audio` 暂跳过 (回采和 full-duplex 未复测).
-4. PMU: 仅电池 / USB+电池两种供电场景的软件关机行为待电池到位后验证 (USB 场景已完成, 记录见 `docs/hw/auras3-pmu-key.md`);验证入口见 `examples/pmu` 和 `docs/hw/auras3-pmu-key.md`.
-5. 确认 AXP2101 rail 到 `VCC3V3` / `VCCRTC` / 外设电源的映射;验证前不开放 DCDC/LDO control.
-6. AuraS3 GNSS 待硬件: 贴装模组后才能验证 `38400` baud,TX/RX 方向和 `GPS_RST` reset 极性.
-7. 例程目录 `docs/code/doers3/` 剩余 `04`/`05-audio`, 等 DoerS3 audio 复测后核对删除.
-8. AuraS3 `key` 硬件待确认: 用万用表测按住 BOOT 时 `GPIO0` 对地电压和按键通断;若按键正常则回到软件侧继续查, 若确认为硬件问题则在 truth table §2.2 记录后关闭该项.
+4. AuraS3 GNSS 待硬件: 贴装模组后才能验证 `38400` baud,TX/RX 方向和 `GPS_RST` reset 极性.
+5. 例程目录 `docs/code/doers3/` 剩余 `04`/`05-audio`, 等 DoerS3 audio 复测后核对删除.
+6. AuraS3 `key` 硬件待确认: 用万用表测按住 BOOT 时 `GPIO0` 对地电压和按键通断;若按键正常则回到软件侧继续查, 若确认为硬件问题则在 truth table §2.2 记录后关闭该项.

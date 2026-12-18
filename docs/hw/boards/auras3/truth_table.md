@@ -27,7 +27,7 @@
 | IMU | QMI8658 | 真机 `i2c_scan` 和 BSP test 已确认 |
 | Audio playback codec | ES8311 | 真机 `i2c_scan` + `test/bsp.sh audio auras3` 已确认 |
 | Audio record codec | ES7210 | 真机 `i2c_scan` 已确认;open path 已确认 |
-| PMU | AXP2101 | 真机 `i2c_scan` 和 `pmu` 自检已确认;当前 BSP 提供状态/事件/软件关机 public API,软件关机 USB 场景断电已验证 (2026-10-08) |
+| PMU | AXP2101 | 真机 `i2c_scan` 和 `pmu` 自检已确认;当前 BSP 提供状态/事件/软件关机 public API;软件关机 USB 10-08、USB+电池/仅电池 12-17、PWR 长按仅电池 12-18 均已真机验证 |
 | RTC | PCF85063ATL | 真机 `i2c_scan` 已确认;`bsp_rtc` 读写时间已实现 |
 | IO expander | TCA9554PWR | 真机 `i2c_scan` 地址 `0x20`;P7 用于 GPS reset |
 | SD card | 1-bit SDMMC | CLK=GPIO2, CMD=GPIO1, D0=GPIO3;真机确认 |
@@ -104,7 +104,7 @@
 |---|---|---|---|
 | Key1 | BOOT | ESP32-S3 `GPIO0` | `R7 10 kΩ` 上拉到 `VCC3V3`,`C14 100 nF` 到 GND;按下 = 低 |
 | Key2 | PWR | AXP2101 `PWRON` | 经 NMOS 生成 `SYS_OUT / EXIO4`,事件走 `bsp_pmu`;见 §2.1 SYS_OUT / KEY2 关系 |
-| 复位键 | RST | `CHIP_PU` | `R8 10 kΩ` + `C13 100 nF`;硬件复位,软件不可读 |
+| 复位键 | RST | `CHIP_PU` | `R8 10 kΩ` + `C15 100 nF`;硬件复位,软件不可读 |
 
 - `GPIO0` 同时是 ROM 下载模式 strap 脚;BSP 只在运行期按输入读取,不驱动.
 - BOOT 键的 BSP 承诺 (瞬时电平,无去抖/事件) 见 `docs/bsp/capabilities.md`.
@@ -294,7 +294,42 @@ temp      C: 33.71
 - 已确认 `SYS_OUT` idle 为 `0`,按下 `KEY2` 为 `1`;`AXP_IRQ` idle 为 `1`,pending IRQ 为 `0`.
 - 已确认电池插入 / 拔出,充电开始,VBUS/电池/system voltage,PMU 温度和 `battery_percent` 读取.
 - public API 不暴露 raw AXP2101 register,不开放 rail control 或充电参数配置.详细结论见 `docs/hw/auras3-pmu-key.md`.
-- `bsp_pmu_power_off()` (写 `REG10H[0]`) USB 场景已验证 (2026-10-08): 断电成功, 无自动回电, 关机后短按 `KEY2` 可开机;仅电池 / USB+电池场景待电池. 验证入口是 `test/pmu` 自检结束后的引导步.
+- `bsp_pmu_power_off()` (写 `REG10H[0]`): USB 场景 (2026-10-08)、USB+电池 与 仅电池 (2026-12-17) 三场景均已验证: 断电成功, 无自动回电, 关机后短按 `KEY2` 可开机.
+- 电池场景真机验证 (2026-12-16, 装电池后):
+  - 方法: 电池供电时 USB 串口随拔线一起断, 所以用"临时固件 + 圆屏显示 + SD 卡日志"两条独立通道观察 (均未入库); SD 日志为 `/sdcard/pmu_log.csv`, 每 500 ms 一行.
+  - 只拔 USB: 系统继续运行, 电池接管 (手册 6.4 `BATFET is at fully on state`); 日志中 `vbus_good` 1->0, `power_state` -> discharging, `system_voltage` 从 ~4427 降到 ~4134 mV (电池电压), 没有重启.
+  - 只拔电池 (插着 USB): 系统继续运行 (2026-12-16 用户实测, 未进日志).
+  - USB 插拔事件已验证 (同一份 SD 日志): 拔掉 USB 锁存 `BSP_PMU_EVENT_VBUS_REMOVE` (0x00000002); 插回锁存 `BSP_PMU_EVENT_VBUS_INSERT` + `BSP_PMU_EVENT_CHARGE_START` (0x00000011); 同时 `power_state` charging -> discharging -> charging, `charge_state` -> not-charging -> CC -> CV. 插回 USB 那一帧 `vbus_voltage_mv` 读到 16370 (14-bit 顶格附近, 显然是瞬态), 下一帧恢复 5011; VBUS 刚插入时的第一次 ADC 读数不可信.
+  - PWR 键: USB+电池下长按 PWR 锁存 `BSP_PMU_EVENT_POWER_KEY_LONG` (0x00000080), 锁存后日志仍继续约 4.1 s 然后断电; 短按 PWR 重新开机; SD 日志抓到两次完整关机/开机.
+  - 仅电池下长按 PWR 关机已验证 (2026-12-18, `/sdcard/pmu_btn.csv`): 拔 USB 后 `vbus_good` 1->0, `power_state` -> discharging, `charge_state` -> not-charging, `system_voltage` 落到电池电压 ~4140 mV; 长按 PWR 锁存 `BSP_PMU_EVENT_POWER_KEY_LONG` (0x00000080), 锁存后日志继续 4.086 s 后停止 (断电); 无自动回电; 用户短按 PWR 开机, 新 `# BOOT` 出现, 两次 boot 间隙 RTC +12 s (RTCLDO 跨关机保持). 同日志见插 USB 锁存 `VBUS_INSERT|CHARGE_START` (0x00000011) 与 vbus 16369 mV 瞬态.
+  - `battery_percent`: 本次日志中电池保持连接, 两次关机再开机前后都是 100%; 更早一次 100% -> 71% -> 100% 的观察发生在拔插电池之后, 用户确认是拔插电池让电量计重新学习, 关机本身不会让估算值归零. 刚插电池/上电读到 0 也是学习期现象.
+- 电量计 (2026-12-16 结论): `REGA4H` 是电量计估算值, 刚上电或重新装电池后需要时间学习电池特性; 电池保持连接时估算可跨系统关机保持. 手册 6.11 建议用 `REGA1H` 电池参数标定提高精度, 且要求 "brom enabled on each boot"; 但 6.13.2.86 把 `REGA1H` 标为只读 ROM. BSP 不碰 `REGA1H`/`REGA2H`, 只读 `REGA4H`; 需要可信电量时应看 `battery.voltage_mv`.
+- 软件关机 (`bsp_pmu_power_off()` API): 三场景均已验证 — USB 供电 (2026-10-08), USB+电池 与 仅电池 (2026-12-17).
+  - 2026-12-17 方法: 临时固件在 `POWER_KEY_SHORT` (0x40) 时调用 `bsp_pmu_power_off()`; 调用前把日志 `fsync`+`fclose` 并写 `# POWEROFF_REQ ... ev=0x00000040`; 若 API 返回则写 `# POWEROFF_RETURNED`. 日志为 `/sdcard/pmu_off.csv`.
+  - 结果: 两次 `# POWEROFF_REQ` (USB+电池 rtc=00:01:22, vbus_good=1; 仅电池 rtc=00:01:53, vbus_good=0) 后均没有 `# POWEROFF_RETURNED`, 也没有自动 `# BOOT`; 用户停约 10 s 后短按 PWR 开机 (间隔 11 s / 10 s). 每次开机 `# CLEAR ev=0`, 开机那下短按没有残留事件, 不会自触发关机.
+  - 同日志顺带确认: (1) 冷启动首 2 行 `temperature.valid=0`, `temperature.celsius=-1.0`, `system_voltage_mv=0`, 约 1 s 后 valid=1 —— 温度 valid 标志实际触发; (2) 充电 97% -> 100% 完成时锁存 `BSP_PMU_EVENT_CHARGE_DONE` (0x00000020), 随后 `power_state=standby`, `charge_state=done` (两次); (3) 插 USB 瞬间一帧出现 0x12 (`CHARGE_START|VBUS_REMOVE`) 与 vbus=16369 mV 瞬态, 下一帧 0x11 (`CHARGE_START|VBUS_INSERT`), 与 12-16 日志一致 (接触抖动).
+
+### AXP2101 电源树与 pin 使用 (原理图 page 1 核对, 2026-12-17)
+
+| AXP2101 pin / 输出 | AuraS3 连接 | 说明 |
+|---|---|---|
+| VBUS (37) | USB 5V, `CP1 10uF` | 充电输入 |
+| VMID (36) | `CP2 10uF`;经内部 RBFET 接 VBUS,经内部 buck 接 SW | 充电 buck 中间节点 |
+| SW (35) | `LP2 1uH` → `Vsys/DCDC5`; 经 `RP2 0.01R` 到 `PS` / VSYS | 充电 buck 输出;网络名里的 `DCDC5` 只是原理图命名,AXP2101 本身只有 DCDC1~4 |
+| VSYS (34) | 网络 `PS` (`CP5 22uF` 等),供 `VIN1` / `ALDOIN` | 系统轨;内部 BATFET 接 BAT |
+| BAT (33) | 网络 `VBAT1` (电池座 `J1`, `CP8 2.2uF`) | 电池 |
+| DCDC1 | `VIN1`(23)←PS,`LX1`(22)+`LP1 1uH`,`FB1`(21),`CP4 22uF` → `VCC3V3` | 唯一接负载的 DCDC;供 ESP32-S3/LCD/SD/触摸/音频/IMU/TCA9554 等 |
+| ALDO1 | `ALDOIN`(17)←PS,pin 18,`CP11 2.2uF` → `A3V3` | 音频模拟电源 (ES8311/ES7210 等) |
+| DCDC2~4, ALDO2~4, BLDO1/2, CPUSLDO, DLDO1/2 | 引脚无负载 (仅 net label) | 左上对照表列出 DCDC2 0.9V / DCDC3 1.2V / DCDC4 1.8V 等名称,但本页未见这些引脚接电感或负载;实际只有 DCDC1→VCC3V3 和 ALDO1→A3V3 在用 |
+| TS (31) | `RP4 10K` 热敏电阻到 GND | 板上确有 NTC;BSP 当前只关 TS ADC 测量通道 |
+| CHGLED (1) | 仅网络标签,未见 LED 器件 | 未使用 |
+| RTCLDO (28) | `VCC-RTC` → PCF85063 VDD; 经 `R33 0R` → GPS V_BCKP | RTC 电源;PMU 关机时 RTCLDO 仍保持输出 |
+| VBACKUP (27) | 网络 `VBAT2`;左上对照表把 `VBAT2` 标为 `CHG RTC` | 本页未见 `VBAT2` 与电池座 `VBAT1` 或其它器件的连线,也无独立纽扣电池;装电池时 RTC 跨系统关机保持走时,可能是 `RTCLDO` 在 off 态保持输出维持 (见 §10) |
+| PWROK (29) | ESP32-S3 `CHIP_PU` | PMU 上电后释放复位 |
+| IRQ (38) | `AXP_IRQ` → TCA9554 P5 (`EXIO5`),`RP5 10K` 上拉到 `VCC-RTC` | 无 SoC GPIO 中断线,只能 I2C 轮询 |
+| PWRON (30) | KEY2 (经 `RP6 510R`) + `R12 1K`/`T1` → `SYS_OUT`(`EXIO4`) | 按键输入/状态 |
+| SDA/SCK (39/40) | 主 I2C `GPIO15`/`GPIO14` | — |
+
 
 ## 10. RTC, PCF85063
 
@@ -304,7 +339,7 @@ temp      C: 33.71
 | 总线 | 主 I2C | Arduino demo 使用 `Wire.begin(IIC_SDA,IIC_SCL)` |
 | I2C 地址 | `0x51` | AuraS3 真机 `i2c_scan` 确认 |
 | VDD | AXP2101 `RTCLDO`,网络 `VCC-RTC` | 原理图 page 1;RTCLDO 在 PMU 各状态下保持输出,无软件开关 |
-| 备份供电 | AXP2101 `VBACKUP` 接电池侧网络 `VBAT2` (`CHG_RTC`) | 原理图 page 1;无电池时拔 USB 预期丢时,待实测 |
+| 备份供电 | AXP2101 `VBACKUP` (pin 27) 接网络 `VBAT2`,左上对照表把 `VBAT2` 标为 `CHG RTC` | 原理图 page 1 只看到该网络标签,未见独立纽扣电池或与电池座 `J1` 的连线;装电池时 RTC 跨系统关机继续走时 (2026-12-16 两次 PWR 长按关机/开机间隙各 +8 s; 2026-12-17 两次 `bsp_pmu_power_off()` 软件关机/开机间隙 +11 s / +10 s),可能是 `RTCLDO` 在 off 态保持输出维持;无电池时拔 USB 预期丢时,仍待实测 |
 | interrupt | `INT` (pin 4,open-drain) -> TCA9554 P3 `EXIO3` | 原理图 page 1;TCA9554 输入自带 100 kΩ 内部上拉 |
 | 到 SoC 的中断线 | 无 | TCA9554 自身 `INT` 只经 R19 10K 上拉到 VCC3V3,未接 ESP32 GPIO;事件只能轮询 |
 | CLKOUT | 未连接 | 原理图 page 1,pin 9 标 n.c. |
@@ -314,7 +349,8 @@ temp      C: 33.71
 - `bsp_rtc` public API 已实现: 读写时间 + OS 丢时标记,见 `components/bsp/include/bsp_rtc.h`.
 - driver 强制 24 小时制,写秒寄存器清 OS,并按日期重算 weekday;越界时间字段拒绝写入.
 - 不做 alarm / timer / CLKOUT / ppm offset / RAM byte: 没有到 SoC 的中断线,且 CLKOUT 未连接.
-- 无电池时"掉电走时"无法验证;`test/rtc` 只覆盖可自动判定的部分,掉电保持留待装电池后补测.
+- 装电池时 RTC 跨系统关机走时已验证 (2026-12-16, SD 卡日志): 两次 PWR 关机后再开机, RTC 时间在 boot 间隙各前进 8 s, 每次开机内单调; 2026-12-17 的 `pmu_off.csv` 日志又记录两次 `bsp_pmu_power_off()` 软件关机/开机间隙为 +11 s / +10 s, RTC 同样连续; 但 `bsp_rtc_get_time()` 的 `valid` 始终为 false (OS 标志未清, 因为从未调用 `bsp_rtc_set_time()` 写过时间); 时间值自 RTC 起振起连续累加 (12-16 日志从 07:07:24 开始, 12-17 从 00:00:02 开始), 不代表真实时刻.
+- 无电池时"掉电走时"仍未验证 (预期丢时).
 
 ## 11. GNSS
 
@@ -367,7 +403,7 @@ temp      C: 33.71
 | `bsp_imu` | 已实现 | QMI8658,真机确认 (2026-09-23, sha `99a464c`, `test/bsp.sh imu auras3`, 6/6 PASS) |
 | `bsp_audio` | 已实现 | 会话模型 (record mask,TDM 回采和 full-duplex),真机确认 (2026-10-08, sha `5b2bc27`, `test/bsp.sh audio auras3`, 10/10 PASS 1 ignored) |
 | `bsp_gnss` | unsupported | 模组未贴装,按 `BSP_BOARD_UNSUPPORTED` 走共享 stub,`present == false`,自检输出 `SKIP` |
-| `bsp_pmu` | 已实现 | AXP2101 status/events/power_off;真机自检 (2026-10-08, sha `90dc3f7-dirty`, `test/bsp.sh pmu auras3`, 7 项 0 失败 1 ignored);power_off USB 场景断电已验证 |
+| `bsp_pmu` | 已实现 | AXP2101 status/events/power_off;真机自检 (2026-10-08, sha `90dc3f7-dirty`);power_off USB / USB+电池 / 仅电池 三场景均已验证;PWR 长按关机 USB+电池 (12-16) 与仅电池 (12-18) 已验证 |
 | `bsp_camera` | unsupported | 用户确认无 camera;自检输出 `SKIP` (2026-09-30, sha `5f4674c`) |
 | `bsp_rtc` | 已实现 | PCF85063ATL 读写时间 + OS 标志,真机确认 (2026-09-30, sha `f54f62a`, `test/bsp.sh rtc auras3`, 5/5 PASS) |
 | TCA9554PWR | 内部 helper 已接入 | 当前用于 input default setup;GNSS reset 随 GNSS 一并退出支持面 |
@@ -459,16 +495,16 @@ temp      C: 33.71
 
 核对基线: 2026-10-08, sha `90dc3f7-dirty`.
 
-一致项: 地址 `0x34`;ADC 测量使能集合 (电池/USB/系统电压/温度) 和 TS pin 关闭 (板上无电池温度检测,否则影响充电);IRQ 源集合 (VBUS 插拔,电池插拔,PKEY 短按/长按,充电开始/完成) 与 `REG41H`=0xFC / `REG42H`=0x18 一致;IRQ status 读后清 latch 的消费模型;充电阶段枚举 (trickle/precharge/CC/CV/done/not charging);`isCharging`/`isDischarge`/`isStandby` 与 `BSP_PMU_POWER_STATE_*` 同源 (`REG01H`);`enableGauge()` 写 `REG18H[3]` 与本仓库一致 (例程未调用,依赖复位默认).
+一致项: 地址 `0x34`;ADC 测量使能集合 (电池/USB/系统电压/温度) 和 TS pin 关闭 (原理图显示 TS 经 RP4 10K 热敏电阻到 GND,板上确有 NTC;BSP 只关 TS ADC 测量通道 `REG30[1]`,不改 `REG50`/`REG58`,充电温度保护仍按芯片默认);IRQ 源集合 (VBUS 插拔,电池插拔,PKEY 短按/长按,充电开始/完成) 与 `REG41H`=0xFC / `REG42H`=0x18 一致;IRQ status 读后清 latch 的消费模型;充电阶段枚举 (trickle/precharge/CC/CV/done/not charging);`isCharging`/`isDischarge`/`isStandby` 与 `BSP_PMU_POWER_STATE_*` 同源 (`REG01H`);`enableGauge()` 写 `REG18H[3]` 与本仓库一致 (例程未调用,依赖复位默认).
 
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
 | 设置预充 50 mA / 恒流 200 mA / 截止 25 mA / 目标电压 `4V1` | 不改充电参数 | 充电曲线属于电池和产品策略,未经整机验证不进 BSP;误设影响安全 |
-| 打印并 (注释形式) 提供 DC1-5 / ALDO / BLDO / DLDO 开关与调压,源码自带警告"不知道外部负载电压时运行可能烧负载" | 不开放 rail control | rail 到外设映射未验证;例程自己的警告也说明误改 rail 有实际风险 |
+| 打印并 (注释形式) 提供 DC1-5 / ALDO / BLDO / DLDO 开关与调压,源码自带警告"不知道外部负载电压时运行可能烧负载" | 不开放 rail control | 原理图核对: 仅 DCDC1→`VCC3V3` 和 ALDO1→`A3V3` 接负载,其余 DCDC/LDO 未接负载;rail 配置仍由 PMU/EFUSE 决定,误改会掉电 |
 | `sdkconfig.defaults` 用 `SCL 14` / `SDA 15` / `INT -1`;Kconfig 通用默认是 `22/21/35` | 走主 I2C `GPIO14/15`,无 GPIO 中断线 | 入库副本与板级一致;此前"总线冲突/待裁决项"记录的 `7/8` 未在入库副本出现,随删除关闭 |
 | legacy `driver/i2c.h` 100 kHz | `i2c_master` 400 kHz | 与全板 I2C 速率统一 |
 | GPIO 负沿中断 + queue + 任务分发 (`irq_init`,实际被注释);1 s 任务轮询 `getIrqStatus` 并打印 | 无回调无后台任务,轮询 `get_events`,latch 语义 | `AXP_IRQ` 不直接接 ESP32 GPIO,经 TCA9554 才可见;无 SoC 中断线 |
-| 不演示软件关机 | `bsp_pmu_power_off()` (写 `REG10H[0]`) 已进 public API,USB 场景真机验证 | 关机能力由本仓库补充;验证记录见 `docs/hw/auras3-pmu-key.md` |
+| 不演示软件关机 | `bsp_pmu_power_off()` (写 `REG10H[0]`) 已进 public API,三种供电场景均已真机验证 | 关机能力由本仓库补充;验证记录见 `docs/hw/auras3-pmu-key.md` |
 
 ### 待办
 

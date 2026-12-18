@@ -67,9 +67,10 @@
 ### PMU 提供状态,事件和软件关机
 
 - 只有 AuraS3 有 PMU: `get_status` / `get_events` 读 VBUS,电池,充电,电压,温度.
-- `bsp_pmu_power_off()` 写 AXP2101 `REG10H[0]` 切电;调用成功即断电,恢复只能靠 PMU 开机源 (KEY2 等). USB 场景已真机验证 (断电成功, 无自动回电, 关机后短按 `KEY2` 可开机);仅电池与 USB+电池场景待电池到位. 验证记录见 `docs/hw/auras3-pmu-key.md`.
-- `get_events()` 的 `clear` 只消费本次返回的 latch;`clear=false` 用于不消费地查看.
+- `bsp_pmu_power_off()` 写 AXP2101 `REG10H[0]` 切电;调用成功即断电,恢复只能靠 PMU 开机源 (KEY2 等). USB / USB+电池 / 仅电池 三种供电场景均已真机验证 (断电成功, 无自动回电, 关机后短按 `KEY2` 可开机). 验证记录见 `docs/hw/auras3-pmu-key.md`.
+- `get_events()` 的 `clear` 只消费本次返回的 latch;`clear=false` 用于不消费地查看. 事件只能在 app 侧轮询 (AXP_IRQ 无 GPIO 中断线), BSP 不提供回调或后台任务; 建议 100~500 ms 轮询一次.
 - 不暴露 AXP2101 raw register 或 TCA9554 raw 电平;充电参数,rail control 未开放.
+- 板上 TS 引脚接了 10K NTC (RP4); BSP 只关闭 TS ADC 测量通道,不读取电池温度,也不修改 REG50/REG58 的充电温度保护配置.
 
 ### GNSS 只承诺 raw byte stream
 

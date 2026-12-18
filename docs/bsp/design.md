@@ -177,6 +177,7 @@ driver 与 board port 的分工:
 - AuraS3 board port 直接实现 `bsp_pmu_*` 公共 API;DoerS3 的 unsupported stub 由 `src/common/unsupported/pmu_unsupported.c` 提供.
 - `open` 不带 config: 电压/温度 ADC, fuel gauge 和事件 IRQ 的使能在 open 内固定完成,不提供静默禁用路径.
 - IRQ 使能显式收敛到事件表映射的位,不依赖 EFUSE/复位默认值;`get_events()` 按快照映射,`clear` 只把本次读到的置位写回 (RW1C),避免 AXP_IRQ 被未映射事件拉低或在读-写窗口吞事件.
+- AuraS3 上 `AXP_IRQ` 只接 TCA9554 P5,没有到 ESP32 的 GPIO 中断线; 事件只能通过 I2C 轮询 `get_events()` 获取, BSP 不提供回调分发或后台轮询任务. 调用方按需轮询 latch (建议 100~500 ms), 事件不会漏.
 - public status 暴露 VBUS,电池,充电方向/阶段,电压和温度,不暴露 AXP2101 raw register 或 TCA9554 raw 电平;语义上不适用的值用 `-1` 表示.
 - `power_off()` 写 AXP2101 `REG10H[0]` 切电;成功即掉电,返回前设备可能已经断电,没有可控 PMU 的板返回 `ESP_ERR_NOT_SUPPORTED`.
 - 契约按语义设计:新板 port 实现同一语义,能力缺失用 `desc.present` / `-1` / `UNKNOWN` / `ESP_ERR_NOT_SUPPORTED` 表达,不引入跨芯片抽象层.

@@ -7,7 +7,7 @@
 //
 // 两个需要注意的地方:
 //   - open 之后 ADC 字段 (电压/温度) 可能短暂读到 0, 要轮询到合理再判断.
-//     这个 example 里轮询 10 次直到 system_voltage_mv > 0.
+//     这个 example 里轮询 10 次直到 supply.system_voltage_mv > 0.
 //   - bsp_pmu_power_off() 会真的断电, 断电后只能靠电源键重新开机,
 //     所以本 example 不调用它 (要试的话自己取消下面那段注释).
 //

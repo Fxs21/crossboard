@@ -28,7 +28,7 @@ cd examples
 | `imu` | 读加速度/角速度/温度 | `open()` 不保证首样本就绪, 先用 `is_data_ready()` |
 | `rtc` | 读写时间、检查走时 | `valid_out=false` 说明芯片掉过电, 时间不可信 |
 | `sdcard` | 挂载、读写文件、自动卸载 | `close()` 会自动 unmount |
-| `pmu` | VBUS/电池/充电/事件 | ADC 字段 open 后要轮询到稳定 |
+| `pmu` | VBUS/电池/充电/事件 | ADC 字段 open 后要轮询到稳定; 事件由 app 轮询 `get_events()`, 无回调 |
 | `gnss` | 读原始 NMEA 字节流 | BSP 只给字节, 解析是应用层的事 |
 | `key` | 读按键瞬时电平 | 不去抖、无事件, 采样节奏由调用方定 |
 | `ui` | LVGL 界面 + 主循环 | 唯一的界面示例; `bsp_ui_open` 与直接 open display/touch 互斥 |

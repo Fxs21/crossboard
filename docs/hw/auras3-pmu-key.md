@@ -55,7 +55,7 @@
 | 运行中按住不放 | ≥ `OFFLEVEL` (默认 6 s, 可配 4/6/8/10 s;受 `REG22H[1]` EFUSE 开关控制) | PMU 硬件关机 |
 | 关机状态下按住 | ≥ `ONLEVEL` (EFUSE, 128 ms~2 s) | 开机 |
 
-真机对照: 自检引导项的快速短按只锁存事件、板子继续运行 (2026-10-08);长按导致设备断开在 bring-up 已观察到,与 `OFFLEVEL` 行为一致;软件关机 (`REG10H[0]`, `bsp_pmu_power_off()`) 与按键时长无关,由 `test/pmu` 自检提示处输入 `y` 触发.
+真机对照: 自检引导项的快速短按只锁存事件、板子继续运行 (2026-10-08);长按导致设备断开在 bring-up 已观察到,与 `OFFLEVEL` 行为一致;软件关机 (`REG10H[0]`, `bsp_pmu_power_off()`) 与按键时长无关,由 pmu 自检提示处输入 `y` 触发.
 
 ## SYS_OUT / EXIO4
 
@@ -163,6 +163,18 @@ system      : voltage=4323mV
 
 后续真机测试确认,`battery_percent` 在刚插电池/刚上电后会正常收敛并工作;早期看到的 `percent=0` 属于阶段性观察结果,不再作为当前结论.AXP2101 的百分比来自 `BAT_PERCENT_DATA` / `0xA4`,它属于 fuel gauge 结果;手册和 XPowersLib 都显示还存在 `BAT_PARAME` / `0xA1`,`FUEL_GAUGE_CTRL` / `0xA2`,`CHARGE_GAUGE_WDT_CTRL` / `0x18` 等相关寄存器.当前第一阶段可以读取并展示 PMU 百分比,但产品 UI 仍建议做基本滤波,限速和异常值保护.
 
+后续真机测试 (2026-12-16, SD 卡日志) 对电量计和 USB 插拔给出了更具体的记录:
+
+- 刚上电 / 刚插电池时 `percent` 可能为 0, 需要时间收敛;
+- 更早观察到的一次 100% -> 71% -> 100% 发生在拔插电池之后, 用户确认是拔插电池让电量计重新学习; 关机本身不会让估算归零. 本次电池保持连接, 两次关机再开机前后 `percent` 都是 100%;
+- 拔 USB 锁存 `BSP_PMU_EVENT_VBUS_REMOVE` (0x00000002), `vbus_good` 1->0, `power_state` -> discharging, `system_voltage` 落到电池电压 4134 mV; 插回锁存 `BSP_PMU_EVENT_VBUS_INSERT` + `BSP_PMU_EVENT_CHARGE_START` (0x00000011), 先 CC 后 CV. 插回那一帧 vbus 读到 16370 mV 是无效瞬态, 下一帧 5011 mV;
+- USB+电池下长按 PWR 产生 `BSP_PMU_EVENT_POWER_KEY_LONG` (0x00000080), 日志约 4.1 s 后停止 (断电); 短按 PWR 开机; 两次关机/开机 RTC 各前进 8 s (装电池时 RTC 跨关机保持走时);
+- 仅电池下 (2026-12-18, `/sdcard/pmu_btn.csv`) 长按 PWR 同样锁存 0x00000080, 日志 4.086 s 后停止; 无自动回电; 短按 PWR 开机成功, 两次 boot 间隙 RTC +12 s; 过程里插 USB 得到 `VBUS_INSERT|CHARGE_START` (0x00000011), `charge_state` 进 CC -> CV -> done;
+- 电池保持连接时 `percent` 跨掉电保持, 说明 `REGA4H` 没有在关机时清零.
+
+`REGA4H` 仍是估算结果, 不能当精确电量用. AXP2101 手册 6.11 建议用 `REGA1H` 电池参数做标定才能提高精度, 且要求 "brom enabled on each boot"; 但 6.13.2.86 把 `REGA1H` 标为只读 ROM. BSP 不操作 `REGA1H`/`REGA2H`, 只读 `REGA4H`. 需要可信电量时应看 `battery.voltage_mv`.
+
+
 后续 200 次循环观察已确认拔掉电池会产生 `BSP_PMU_EVENT_BATTERY_REMOVE`,插回电池会产生 `BSP_PMU_EVENT_BATTERY_INSERT`,并且插回后通常伴随 `BSP_PMU_EVENT_CHARGE_START`:
 
 ```text
@@ -196,7 +208,7 @@ AXP2101 不只是电池电压读取芯片,它还可以提供:
 - 软件关机 (`REG10H[0]` Soft PWROFF);
 - 可配置的 DCDC/LDO 电源 rail.
 
-当前 BSP PMU 暴露状态,已映射事件和软件关机,不暴露 DCDC/LDO enable 或电压设置.原因是 AuraS3 上 rail 到外设的映射还没有完全验证,误改 rail 可能导致整板掉电或外设异常.
+当前 BSP PMU 暴露状态,已映射事件和软件关机,不暴露 DCDC/LDO enable 或电压设置. 原理图核对 (2026-12-17) 显示只有 DCDC1 (→ VCC3V3) 和 ALDO1 (→ A3V3) 接了负载, 其余 DCDC/LDO 未接负载; rail 配置仍由 PMU/EFUSE 出厂决定, 误改会导致整板掉电, 因此不开放.
 
 ## AuraS3 第一阶段可以安全支持的范围
 
@@ -204,12 +216,12 @@ AXP2101 不只是电池电压读取芯片,它还可以提供:
 
 - 检测并初始化 AXP2101;
 - 启用电压/温度 ADC 通道;
-- 关闭 TS ADC 通道;当前 BSP 不读取电池温度,且不修改 `REG50` 的 TS pin/充电温度保护配置;
+- 关闭 TS ADC 通道;当前 BSP 不读取电池温度,且不修改 `REG50` 的 TS pin/充电温度保护配置(原理图显示 TS 经 RP4 10K 热敏电阻到 GND, 板上确有 NTC);
 - 读取 VBUS,电池,system voltage 和 PMU 温度;
 - 读取充电状态和电池百分比;
 - 通过 TCA9554 读取原始 `SYS_OUT` 和 `AXP_IRQ` 电平;
 - 读取并清除 AXP2101 PMU 事件;
-- 触发软件关机 (`REG10H[0]`);USB 场景已验证断电成功且不自恢复,关机后短按 `KEY2` 可开机.
+- 触发软件关机 (`REG10H[0]`);USB / USB+电池 / 仅电池 三场景均已验证断电成功且不自恢复,关机后短按 `KEY2` 可开机.
 
 这些足够支撑:
 
@@ -223,15 +235,19 @@ AXP2101 不只是电池电压读取芯片,它还可以提供:
 
 `bsp_pmu_power_off()` 写 AXP2101 `REG10H[0]` (Soft PWROFF),预期切断 VCC3V3 等输出;断电后只能靠 PMU 开机源重新上电,当前板子上是 `KEY2` (PWRON).
 
-验证方法: `cd test && ./bsp.sh pmu auras3 flash monitor`,自检汇总行之后按提示回答 `y` 触发;断电成功时本次运行不会再有任何输出,这属于预期. 按 `KEY2` 重新开机并重新跑自检,在提示处回答 `n` 跳过触发.
+三场景均已验证: USB 供电 (2026-10-08)、USB+电池 与 仅电池 (2026-12-17), 断电成功、无自动回电、短按 `KEY2` 可开机.
+
+验证方法 (2026-10-08): 当时用自检 app 的引导步触发; 当前可烧临时固件调用 `bsp_pmu_power_off()` (示例 `examples/pmu` 不自动调用, 因为会断电). 断电成功时本次运行不会再有任何输出, 这属于预期; 按 `KEY2` 重新开机.
+
+2026-12-17 三场景验证方法: 临时固件在 `POWER_KEY_SHORT` (0x40) 时调用 `bsp_pmu_power_off()`; 调用前 `fsync`+`fclose` SD 日志并写 `# POWEROFF_REQ rtc=... ev=0x...`, 若 API 返回则写 `# POWEROFF_RETURNED ...`. 日志 `/sdcard/pmu_off.csv`. 结果: USB+电池 (rtc 00:01:22, vbus_good=1) 与仅电池 (rtc 00:01:53, vbus_good=0) 两次 `# POWEROFF_REQ` 后均无 `# POWEROFF_RETURNED`, 无自动回电; 停约 10 s 后短按 PWR 开机 (间隔 11 s / 10 s); 每次开机 `# CLEAR ev=0`, 开机短按没有残留事件.
 
 WSL + usbipd 环境下断电会让 USB 串口设备从 WSL 直接掉线,`idf.py monitor` 表现为 `device disconnected` 并等待重连;设备本身消失就是断电生效的直接证据,恢复观察前需要重新 attach.
 
 | 场景 | 观察点 | 结论 |
 |---|---|---|
 | USB 供电 | 写 `REG10H[0]` 后是否断电;是否自动回电 | 断电成功 (2026-10-08): 最后日志停在 `>>> cutting power now`,USB 设备掉线;无自动回电;关机后短按 `KEY2` 可重新开机 |
-| 仅电池 | 是否断电;`KEY2` 是否重新开机 | 待真机确认 (无电池) |
-| USB + 电池 | 是否断电;是否自动回电;`KEY2` 行为 | 待真机确认 (无电池) |
+| 仅电池 | 是否断电;`KEY2` 是否重新开机 | 断电成功 (2026-12-17, rtc 00:01:53 -> 00:02:03): 无自动回电; 短按 PWR 开机; 经 `bsp_pmu_power_off()` API (非 PWR 长按) |
+| USB + 电池 | 是否断电;是否自动回电;`KEY2` 行为 | 断电成功 (2026-12-17, rtc 00:01:22 -> 00:01:33): 无自动回电; 短按 PWR 开机; 经 `bsp_pmu_power_off()` API (非 PWR 长按) |
 
 ## 暂不暴露的能力
 
@@ -255,19 +271,16 @@ WSL + usbipd 环境下断电会让 USB 串口设备从 WSL 直接掉线,`idf.py 
 - `AXP_IRQ` 作为低有效 PMU IRQ 观察;
 - VBUS,电池,system voltage,PMU 温度读取;
 - 电池插入 / 拔出事件;
+- VBUS 插入 / 移除事件 (2026-12-16 SD 卡日志确认);
 - 充电开始事件;
+- 充电完成事件 (2026-12-17 SD 卡日志确认);
 - 充电状态和 `battery_percent` 读取,且百分比在真机测试中可正常收敛.
 
 当前 public BSP PMU API:`open` / `close` / `get_status` / `get_events` / `power_off`.Bring-up 期间使用过的 raw AXP2101 status / IRQ 寄存器已经证明有调试价值,但不进入稳定 public API.
 
-后续若继续扩展 PMU,再单独验证:
+rail 映射已在 2026-12-17 按原理图核对: 只有 DCDC1→`VCC3V3` 和 ALDO1→`A3V3` 接负载, 其余 DCDC/LDO 未接负载; 没有可安全开放给应用控制的 rail. 因此不提供 rail control API; 若将来要扩展 PMU, 首先需明确要控制哪一路及其负载.
 
-1. AXP2101 哪些 DCDC/LDO rail 生成 `VCC3V3` 和 `VCCRTC`.
-2. 是否还有其他 AXP2101 rail 接到外设,并且可以被安全控制.
-3. 充电完成 IRQ 是否能在非满电电池充满时稳定触发.
-4. VBUS 插入/移除 IRQ 是否正确映射.
-
-`bsp_pmu_power_off()` 的断电行为已进入 public API;USB 场景已真机验证,仅电池与 USB+电池场景待电池到位,方法和记录见本文"软件关机 (真机验证)".
+`bsp_pmu_power_off()` 的断电行为已进入 public API,三场景 (USB / USB+电池 / 仅电池) 均已真机验证,方法和记录见本文"软件关机 (真机验证)".
 
 ## 建议调试流程
 

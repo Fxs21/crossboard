@@ -251,21 +251,21 @@ esp_err_t bsp_ui_process(bsp_ui_handle_t handle, uint32_t *delay_ms_out);
 ### bsp_pmu
 
 ```c
-esp_err_t bsp_pmu_get_status(bsp_pmu_handle_t pmu, bsp_pmu_status_t *status_out);
+esp_err_t bsp_pmu_get_status(bsp_pmu_handle_t handle, bsp_pmu_status_t *status_out);
 ```
 - 任一 NULL → `INVALID_ARG`
 - `present == false` → `NOT_SUPPORTED`
 
 ```c
-esp_err_t bsp_pmu_get_events(bsp_pmu_handle_t pmu, bsp_pmu_event_t *events_out, bool clear);
+esp_err_t bsp_pmu_get_events(bsp_pmu_handle_t handle, bsp_pmu_event_t *events_out, bool clear);
 ```
-- `pmu`/`events_out` NULL → `INVALID_ARG`
+- `handle`/`events_out` NULL → `INVALID_ARG`
 - `clear=true` 消费本次返回的 latch; `clear=false` 不消费
 
 ```c
-esp_err_t bsp_pmu_power_off(bsp_pmu_handle_t pmu);
+esp_err_t bsp_pmu_power_off(bsp_pmu_handle_t handle);
 ```
-- `pmu == NULL` → `INVALID_ARG`
+- `handle == NULL` → `INVALID_ARG`
 - 成功调用后**可能不返回** (系统断电)
 
 ---

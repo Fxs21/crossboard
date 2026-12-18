@@ -65,9 +65,17 @@ typedef struct {
 typedef struct {
     bool present;
     int percent;                     // 0..100, -1 when no battery.
-                                     // Note: the fuel gauge reports 0 until it
-                                     // has learned the battery, so 0 does not
-                                     // necessarily mean an empty one.
+                                     // Fuel gauge estimate, with the quirks
+                                     // that come with one:
+                                     //  - reads 0 until the gauge has learned
+                                     //    the battery, so 0 does not mean empty
+                                     //  - reinserting the battery makes the
+                                     //    gauge learn again (observed 100% ->
+                                     //    71% -> 100%); a power cycle with the
+                                     //    battery kept connected leaves the
+                                     //    estimate alone (100% across two)
+                                     // Treat it as an estimate; use voltage_mv
+                                     // when a trustworthy number is needed.
     int voltage_mv;                  // -1 when no battery.
 } bsp_pmu_battery_t;
 
@@ -117,10 +125,9 @@ esp_err_t bsp_pmu_get_events(bsp_pmu_handle_t handle, bsp_pmu_event_t *events_ou
 //
 // This is not a full power cut: every rail goes down except RTCLDO, which keeps
 // an RTC running from the battery at roughly 40 uA. On success the system loses
-// power, so the function may not return; the board can then only be powered back
-// by a PMU power-on source, which with the default PWRON configuration is a long
-// press of the POK (KEY2/PWR) key -- plugging in USB does not restart it on its
-// own. Boards without a controllable PMU return ESP_ERR_NOT_SUPPORTED.
+// power, so the function may not return. On the current board a short press of
+// the POK (KEY2/PWR) key powers it back on; plugging in USB does not restart it
+// on its own. Boards without a controllable PMU return ESP_ERR_NOT_SUPPORTED.
 esp_err_t bsp_pmu_power_off(bsp_pmu_handle_t handle);
 
 #ifdef __cplusplus
