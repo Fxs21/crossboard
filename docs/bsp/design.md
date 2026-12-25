@@ -21,8 +21,6 @@ examples/                           # 每个模块一个示例, build.sh 为入�
 
 公共 API 的通用规则见 `AGENTS.md` §3;本节只记录 API 的具体语义约定.
 
-- 当前 UI 只支持 LVGL,不设计多 UI backend;允许 `bsp_ui_*` 暴露 LVGL 类型,但函数名必须明确带 `lvgl`.
-- `bsp_i2c_acquire()` 是暴露 ESP-IDF 原生类型的具名例外,返回 `i2c_master_bus_handle_t`,避免 app 在同一组 pin 上另开第二条 bus; bus 的 port/pin/参数属于 board truth,留在 `src/common/bsp_i2c_internal.h`.
 - `open()` 在验证输出指针后必须先将 `*handle_out` / `*xxx_out` 置为 `NULL`;失败返回时调用者不得保留旧 handle;同一外设重复 `open()` 返回 `ESP_ERR_INVALID_STATE`,不隐式返回第二个 handle. 错误优先级为参数 `ESP_ERR_INVALID_ARG` > 状态 `ESP_ERR_INVALID_STATE` > 能力缺失 `ESP_ERR_NOT_SUPPORTED`.
 - `open()` 失败必须回滚到未打开状态.
 - `close(NULL)` 是调用参数错误,统一返回 `ESP_ERR_INVALID_ARG`;`handle` 在 `close()` 后立即失效,不承诺重复 `close()` 幂等.
@@ -50,7 +48,7 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 
 当前文件 (细节见源码):
 
-- `bsp_i2c.c`: shared I2C bus owner (singleton + refcount),配置来自 board port 的 `bsp_i2c_get_config()`.
+- `bsp_i2c.c`: shared I2C bus owner.
 - `ui.c`: `bsp_ui` lifecycle,组合 display,touch,backlight 和 LVGL.
 - `audio.c`: 基于私有 ES8311/ES7210 driver 的播放/录音组合逻辑.
 - `sdcard.c`: 挂载/VFS 逻辑,pin 来自 board port 的 `bsp_sdcard_get_pins()`.
@@ -81,9 +79,7 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 ### UI
 
 - `bsp_ui` 是 application UI entry,组合 LVGL display,touch,backlight.
-- 当前只支持 LVGL,不准备支持其他 UI backend,因此不做 generic UI vtable 或 backend registry.
-- 允许暴露 LVGL 类型,但函数名必须明确带 `lvgl`.
-- 因为 LVGL 是唯一 UI backend,`bsp` public component 可以依赖 LVGL;若未来有非 UI app 明显受 build 依赖影响,再拆 `bsp_ui` 子组件.
+- 当前只支持 LVGL, 不做 generic UI vtable 或 backend registry; LVGL 类型只经 `AGENTS.md` §3 列出的具名例外暴露.
 - `bsp_ui_open()` 复用 `bsp_display_open()`,并与裸 `bsp_display_open()` 互斥.
 - `bsp_ui_process()` 不在 BSP 内硬限制 FPS,由 LVGL timer delay 驱动.
 
@@ -91,7 +87,6 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 
 - `bsp_i2c` 是 board-owned public bus service,不是通用 I2C HAL.
 - board port 通过 `bsp_i2c_get_config()` 提供默认 bus truth (port,pin,pull-up,glitch filter);结构体和声明在内部头 `src/common/bsp_i2c_internal.h`,不进入公开 API.
-- `src/common/bsp_i2c.c` 是单例 bus owner,负责 acquire/release/refcount/I2C 创建和销毁,避免每个外设重复初始化 I2C bus.
 - `bsp_i2c_scan()` 和 `bsp_i2c_probe()` 面向 app 诊断,只表达 7-bit address,不允许 app 自己选择 board pin.
 - `bsp_i2c_probe()` 和 `bsp_i2c_scan()` 自带 acquire/release,调用者不需要先 acquire.
 - `bsp_i2c_acquire()` 是唯一入口: 首次调用时创建 bus,后续递增 refcount. 调用者必须配对 `bsp_i2c_release()`.
@@ -101,7 +96,7 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 ### SD Card
 
 - sdcard API 表达 handle 生命周期,mount/unmount,挂载点和只读的 card / FAT 信息查询.
-- public sdcard API 在 `src/common/sdcard.c` 中由 common 层实现;board port 通过 `bsp_sdcard_get_pins()` 提供 pin 配置.
+- board port 通过 `bsp_sdcard_get_pins()` 提供 pin 配置.
 - 不在核心 API 中暴露 `sdmmc_card_t`.
 - `open()` 只分配 handle,不访问硬件;SDMMC 初始化和卡检测在 `mount()` 时发生,`close()` 会自动 unmount. 挂载点必须是以 `/` 开头的绝对路径.
 - 当前实现固定为 SDMMC 1-bit,board port 只提供 `clk/cmd/d0` 三个 pin. 若未来需要 SDSPI 或 4-bit,先扩展 board 配置结构,再由 common 层支持.
@@ -112,7 +107,6 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 - GNSS API 只表达串口原始字节流读取;NMEA 分帧和坐标解析不属于 BSP,由 app 完成.
 - board port 直接实现 `bsp_gnss_*` 公共 API,不存在中间 core 层.
 - UART 选择,波特率默认值和电源/reset 控制由 board port 负责.
-- `bsp_gnss_read()` 在超时内读到数据就返回 `ESP_OK` 加实际长度 `len_out`;一个字节都没读到返回 `ESP_ERR_TIMEOUT`,`len_out == 0`.
 
 ### IMU
 
@@ -124,50 +118,45 @@ driver 只处理芯片级事实 (寄存器, 初始化序列, 格式, 最小 powe
 
 ### Audio
 
-- audio handle 是一个会话: 一次 `open()` 建立一组 I2S 时钟域, 一种格式和一条可选录音路径; 播放和录音是会话内的两条独立流, 可以同时运行 (full-duplex).
-- 录音通道用 mask 表达, 位序就是 TDM slot 顺序; 合法组合, 用法和错误语义见 `docs/bsp/audio.md`.
+- 会话模型, 通道 mask 和用法见 `docs/bsp/audio.md`.
 - desc 用 `present` / `has_playback` / `has_record` / `has_loopback` / `supports_full_duplex` / `shared_clock` / `sample_rate_min/max` 报告板级能力, app 按能力位分支.
 - board port 直接导出 `bsp_audio_*` 公共 API 符号,内部委托给 `src/common/audio.c` 中共享的 I2S+codec 逻辑.
 - board port 通过 `bsp_audio_pins_t` pin 配置结构和 `bsp_audio_pa_fn` PA callback 参数化公共逻辑.
 - 公共 API 不暴露 I2S bus,codec handle 或 slot layout.
-- read/write 返回实际读写长度,并由调用者传入 `timeout_ms`.
-- AEC 不在 BSP 范围: 回采通道只作为参考信号提供给 app; 承诺边界见 `docs/bsp/capabilities.md`.
 
 ### Camera
 
 - camera API 优先提供最小单帧采集: `open -> capture -> release_frame -> close`.
-- 同一时刻只允许一个 active frame;`capture()` 在上一帧 `release_frame()` 之前会返回错误,且可能阻塞等待新帧.
-- DoerS3 board port 直接实现 `bsp_camera_*` 公共 API;AuraS3 的 unsupported 由 `src/common/unsupported/camera_unsupported.c` 提供.
+- 同一时刻只允许一个 active frame; 上一帧未 `release_frame()` 前再调 `capture()` 返回 `ESP_ERR_INVALID_STATE`.
+- 没有现成帧时 `capture()` 可能阻塞等待新帧.
 - frame release 必须带回对应 `bsp_camera_frame_t`,避免多 buffer 时语义不清.
-- AuraS3 无 camera 硬件,必须返回 `ESP_ERR_NOT_SUPPORTED`,且不声明 camera capability.
 - DoerS3 camera 是可选 build capability;只有 `CONFIG_BSP_ENABLE_CAMERA=y` 时才编译 camera port,声明 camera capability 并链接 `esp32-camera` / `esp_jpeg`.
 - 启用 DoerS3 camera 的 app 只需在自己的 `idf_component.yml` 中声明 `espressif/esp32-camera`;`esp_jpeg` 由它的必需依赖自动带入. BSP 默认不强制所有 app 下载和编译 camera 组件.
 - 连续流,JPEG,图像显示,传感器参数调节可以后续增量设计.
 
 ### PMU
 
-- PMU API 提供只读状态,已映射事件和软件关机: `open` / `close` / `get_status` / `get_events` / `power_off`.
-- AuraS3 board port 直接实现 `bsp_pmu_*` 公共 API;DoerS3 的 unsupported stub 由 `src/common/unsupported/pmu_unsupported.c` 提供.
+- PMU API 只提供只读状态, 已映射事件和软件关机.
+- AuraS3 board port 直接实现 `bsp_pmu_*` 公共 API.
 - `open` 不带 config: 电压/温度 ADC, fuel gauge 和事件 IRQ 的使能在 open 内固定完成,不提供静默禁用路径.
 - IRQ 使能显式收敛到事件表映射的位,不依赖 EFUSE/复位默认值;`get_events()` 按快照映射,`clear` 只把本次读到的置位写回 (RW1C),避免 AXP_IRQ 被未映射事件拉低或在读-写窗口吞事件.
-- AuraS3 上 `AXP_IRQ` 只接 TCA9554 P5,没有到 ESP32 的 GPIO 中断线; 事件只能通过 I2C 轮询 `get_events()` 获取, BSP 不提供回调分发或后台轮询任务. 调用方按需轮询 latch (建议 100~500 ms), 事件不会漏.
-- public status 暴露 VBUS,电池,充电方向/阶段,电压和温度,不暴露 AXP2101 raw register 或 TCA9554 raw 电平;语义上不适用的值用 `-1` 表示.
-- `power_off()` 写 AXP2101 `REG10H[0]` 切电;成功即掉电,返回前设备可能已经断电,没有可控 PMU 的板返回 `ESP_ERR_NOT_SUPPORTED`.
+- 事件只能通过 I2C 轮询 `get_events()` 获取, BSP 不提供回调分发或后台轮询任务. 调用方按需轮询 latch (建议 100~500 ms), 事件不会漏.
+- public status 暴露 VBUS,电池,充电方向/阶段,电压和温度,不暴露 AXP2101 raw register 或 TCA9554 raw 电平;语义上不适用的值用 `-1` 表示. PMU 温度是芯片 die 温度, 不读取电池温度.
+- `power_off()` 请求 PMU 断电;成功即掉电,返回前设备可能已经断电,没有可控 PMU 的板返回 `ESP_ERR_NOT_SUPPORTED`.
 - 契约按语义设计:新板 port 实现同一语义,能力缺失用 `desc.present` / `-1` / `UNKNOWN` / `ESP_ERR_NOT_SUPPORTED` 表达,不引入跨芯片抽象层.
 - raw IRQ / raw status 只能作为 bring-up 临时调试手段,结论确认后应删除或留在 internal-only debug,不能进入稳定 public API.
 
 ### RTC
 
-- RTC API 只表达读写时间和 OS 丢时标记: `open` / `close` / `get_time` / `set_time`.
-- AuraS3 board port 直接实现 `bsp_rtc_*`;DoerS3 的 unsupported stub 由 `src/common/unsupported/rtc_unsupported.c` 提供.
+- RTC API 只表达读写时间和 OS 丢时标记.
+- AuraS3 board port 直接实现 `bsp_rtc_*`.
 - `get_time()` 用 `valid_out` 报告 OS 标志;`set_time()` 清 OS 并重算 weekday,越界字段直接拒绝.
-- 固定 24 小时制;不做 alarm / timer / CLKOUT / ppm offset / RAM byte: 没有到 SoC 的中断线,CLKOUT 未连接.
+- 固定 24 小时制;不做 alarm / timer / CLKOUT / ppm offset / RAM byte.
 - 不提供与系统时间同步的 helper: 时间基准和时区由 app 层决定.
 
 ### Key
 
-- `bsp_key` 只覆盖 GPIO 直连的用户键 (两板都是 BOOT 键, `GPIO0`, 按下为低): `open` / `close` / `is_pressed`.
-- 两板都由 board port 直接实现;按下极性,上拉和 pin 都是 board port 细节.
+- `bsp_key` 只覆盖 GPIO 直连的用户键; 两板都由 board port 直接实现, pin,按下极性和上拉是 board port 细节.
 - 只承诺瞬时电平: 不去抖,不做中断,不做长短按事件;需要边沿语义的调用方自己采样和判时.
 - 电源键不属于 `bsp_key`: AuraS3 `KEY2` 的事件在 `bsp_pmu` 里.
 
@@ -193,15 +182,10 @@ BSP public API 默认按简单串行模型设计,不把每个外设 API 都做�
 - BSP board port 应保护必要的 shared board resource 生命周期,例如 shared I2C bus,IO expander,power enable,reset,PA mute,display transfer callback 等.
 - BSP 不提供全局 bus scheduler,不承诺 open/close/read/write/capture 在跨 task 乱序调用时仍安全.
 - `close` 等生命周期 API 应检查状态并返回 `ESP_ERR_INVALID_STATE`,在失败路径做必要回滚;`start` / `stop` 幂等 (见 §2).
-- `bsp_display_set_done_cb()` 应在传输开始前设置;回调运行在中断上下文,内部不得阻塞.
+- `esp_lcd` panel_io 的 transfer done 回调运行在 ISR 上下文; `bsp_display_set_done_cb()` 应在传输开始前设置, 回调内部不得阻塞或调用非 ISR-safe API.
 - LVGL 不是线程安全的: app 的 LVGL 调用必须与 `bsp_ui_process()` 在同一 task,或由 app 自己加锁;BSP 当前不提供 ui lock.
 
-建议 app 使用方式:
-
-- 一个外设 handle 由一个 task 拥有并负责 open/close.
-- 其他 task 通过 queue/event/message 请求该 owner task 操作外设.
-- 如果必须直接共享 handle,在 app 层围绕该 handle 加锁.
-- 需要从其他 task 操作 UI 时,通过 queue/event 交给 UI task;不要直接跨 task 调 LVGL.
+其他 task 通过 queue/event 请求 owner task 操作外设; 需要从其他 task 操作 UI 时交给 UI task; 不要直接跨 task 调 LVGL.
 
 ## 9. Kconfig
 
@@ -223,15 +207,7 @@ CONFIG_BSP_ENABLE_CAMERA
 - 配置项过多会让 BSP 变成半成品 board database.
 - app 只应选择目标 board,而不是重新描述硬件.
 
-## 10. 示例工程规则
-
-示例的使用方式和依赖边界见 `AGENTS.md` §6 和 `examples/README.md`. 构建入口统一为 `examples/build.sh`; 每个示例维护自己的 `sdkconfig.defaults`, `sdkconfig` 和 `build/`, 切换 board 时由 wrapper 自动清理. 需要额外 managed component 的示例在自己的 `main/idf_component.yml` 声明依赖.
-
-## 11. Shell 调试边界
-
-shell 只用于手动 bring-up/debug, 命令只调用 BSP public API, 不承担验收. 当前命令清单见 `components/shell/README.md`; 需要 board-private hook 的调试能力应进入 public API 或临时验证程序, 不要让 shell include board private header.
-
-## 12. 演进策略
+## 10. 演进策略
 
 - 设计期允许破坏性调整 API; 稳定后优先 additive.
 - 未确认的硬件事实不进入稳定 API.

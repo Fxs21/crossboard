@@ -29,10 +29,7 @@ src/boards/<board>/
   internal/<board>_ioexp.h       # IOEXP semantic inline wrappers
 ```
 
-当前已有的 board port:
-
-- `doers3`: ST7789 SPI display, FT6336 touch, PCA9557 IOEXP, LEDC backlight, SDMMC 1-bit, QMI8658 IMU, ES8311+ES7210 audio, GC0308 camera, MAX-M10S GNSS
-- `auras3`: CO5300 QSPI display, CST9217 touch, TCA9554 IOEXP, CO5300 cmd brightness, SDMMC 1-bit, QMI8658 IMU, ES8311+ES7210 audio, AXP2101 PMU (GNSS 硬件不支持)
+当前已有的 board port: `doers3`, `auras3`. 支持矩阵见 `docs/bsp/capabilities.md`, 硬件事实见各板 truth table.
 
 ## 2. board.cmake
 
@@ -113,7 +110,7 @@ const bsp_board_info_t *bsp_board_get_info(void)
 
 ### 4.2. bsp_i2c_get_config()
 
-提供 board 专用的 I2C bus 配置. 结构和声明都在内部头 `src/common/bsp_i2c_internal.h`,不进入公开 API;`src/common/bsp_i2c.c` 在首次 `bsp_i2c_acquire()` 时读取它并初始化 bus.
+提供 board 专用的 I2C bus 配置. 结构和声明在内部头 `src/common/bsp_i2c_internal.h`,不进入公开 API;运行时语义见 `docs/bsp/design.md` §6.
 
 ```c
 #include "bsp_i2c_internal.h"
@@ -210,7 +207,6 @@ struct bsp_display_s {
 - desc 的 `present` = true
 - 亮度 0..100 是 public 语义, board port 负责映射到具体硬件范围
 - `set_percent` 对 `>100` 做 clamp
-- AuraS3 的 backlight 和 display 在同一个 `auras3/display.c` 文件中,通过共享的 ref_count 管理 panel 生命周期
 
 ## 8. sdcard.c
 
@@ -284,7 +280,7 @@ struct bsp_audio_s {
 - open: `uart_param_config() + uart_set_pin() + uart_driver_install()`
 - close: `uart_driver_delete()`
 - read: `uart_read_bytes()`
-- read 返回 `ESP_OK` 加真实长度;一字节都没读到返回 `ESP_ERR_TIMEOUT` (见 `docs/bsp/design.md` §2)
+- read 返回语义见 `docs/bsp/design.md` §2
 - 如果目标板的 GNSS 需要通过 IOEXP 释放 reset, 在 open 中 acquire IOEXP 并释放 reset, close 中 release
 
 参考: `doers3/gnss.c` (纯 UART). AuraS3 硬件不支持 GNSS, 走 shared stub.
@@ -338,7 +334,7 @@ static inline esp_err_t <board>_ioexp_set_audio_pa(bool on) {
 - `bsp_pmu_close()`: close AXP2101 + `bsp_i2c_release()`
 - `bsp_pmu_get_status()`: 从 AXP2101 读取 status 映射到 `bsp_pmu_status_t`
 - `bsp_pmu_get_events()`: 从 AXP2101 读取事件快照并映射;`clear` 只消费本次返回的 latch
-- `bsp_pmu_power_off()`: 写 AXP2101 `REG10H[0]` 切电
+- `bsp_pmu_power_off()`: 实现软件断电
 
 无 PMU 的板用 `src/common/unsupported/pmu_unsupported.c` (返回 `ESP_ERR_NOT_SUPPORTED`).
 
@@ -356,8 +352,7 @@ static inline esp_err_t <board>_ioexp_set_audio_pa(bool on) {
 
 无 camera 的板用 `src/common/unsupported/camera_unsupported.c` (返回 `ESP_ERR_NOT_SUPPORTED`).
 
-Camera 是可选 build capability, board.cmake 中通过 `if(CONFIG_BSP_ENABLE_CAMERA)` 条件编译.
-启用 camera 的示例 (例如 `examples/camera`) 还需在 app-local `main/idf_component.yml` 中声明 `espressif/esp32-camera` 依赖,并在 `sdkconfig.defaults` 中设置 `CONFIG_BSP_ENABLE_CAMERA=y`.
+Camera 的可选编译和 app 依赖声明见 `docs/bsp/design.md` §6.
 
 参考: `doers3/camera.c`.
 
@@ -391,10 +386,6 @@ board port 完成后,先跑 `tools/check.sh`,再按 `docs/README.md` 的验证�
 
 ## 15. 关键约束
 
-API 语义,验证和文档规则见 `AGENTS.md` 和 `docs/bsp/design.md`;这里只列 board port 自己的约束:
-
-1. **Board port 只能导出 `bsp_*` public symbols**, 不暴露私有 driver 类型
-2. **Linker 选择**, 不运行时区分板型, 不做 board detect
-3. **I2C bus 和 IOEXP 通过 `bsp_i2c_acquire/release` 和 `<board>_ioexp_acquire/release` 管理**;board port 内部确有第二处共享资源时 (如 AuraS3 display/backlight 共享 panel), 自己维护 refcount 并说明理由
-4. **pins.h 是 pin 分配的单一事实来源**, 代码不硬编码 GPIO 值
-5. **修改 board port 后同步 truth table** (`docs/hw/boards/<board>/truth_table.md`): 规则见 `AGENTS.md` §7
+- board port 只导出 `bsp_*` public symbols, 不暴露私有 driver 类型.
+- `pins.h` 是 pin 分配的单一事实来源, 代码不硬编码 GPIO 值.
+- I2C bus 和 IOEXP 通过 `bsp_i2c_acquire/release` 和 `<board>_ioexp_acquire/release` 管理; board port 内部确有第二处共享资源时, 自己维护 refcount.

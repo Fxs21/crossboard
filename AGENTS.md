@@ -4,7 +4,7 @@
 
 ## 1. 项目目标
 
-仓库目的,分层和正式承载应用的状态见根 `README.md` §1;BSP 进度,未验证项和暂停项以 `docs/bsp/status.md` 为准,App 进度以 `docs/app/status.md` 为准.
+仓库目的,分层和正式承载应用的状态见根 `README.md` §1;BSP 验证结果和各模块状态在各板 truth table,BSP 未验证项以 `docs/bsp/status.md` 为准,App 进度以 `docs/app/status.md` 为准.
 
 ## 2. 工作方式
 
@@ -27,9 +27,7 @@
 - 不把 BSP 做成应用框架: 不提供 app 生命周期,事件循环或 task 管理.
 - 不承诺暴露每个芯片的完整能力.
 - 未经确认的硬件事实,slot layout,bus 时序或实验能力,不进入稳定公共 API.
-- App 层 `xtrack/` 平台无关: 只依赖 LVGL, C 标准库和 `xtrack/hal/` 的接口,不许 include SDL, ESP-IDF (`esp_*`,`driver/`,`freertos/`,`soc/`) 或 BSP (`bsp_*`) 头文件;平台差异只允许在 `sim/` (PC) 和 `main/` (板侧) 消化. 该边界由 `tools/check.sh` 强制.
-- App 层源清单唯一出处是 `xtrack/app_sources.cmake`;`xtrack/CMakeLists.txt` (IDF 组件) 和 `sim/CMakeLists.txt` 都 include 它,不允许再维护第二份清单.
-- 板侧 HAL 实现只调 BSP public API,不许 include board port 或私有 driver 头文件.
+- App 层平台边界, 源清单和板侧 HAL 约束见 `docs/app/design.md` §3.
 
 ## 4. Driver 与 Board Port 约束
 
@@ -55,8 +53,9 @@
 - 需要自动化判据的场景另写验证程序, 不要往示例里加断言; 验收结论以 truth table 里的记录为准.
 - shell 只保留调试能力 (信息查询,寄存器/总线读写),不承担硬件验收,也不作为任何模块的通过判据.
 - 示例只依赖公开 BSP API,不 include board port 或私有 driver 头文件.
+- 验证基线 sha = 实际运行时的 HEAD; 文档提交不影响结论, 驱动或 public API 的代码提交使该模块回到待复测.
 - 自动化优先验证可构建,可运行的最小路径;需要人工动作的测试应在日志中明确提示.
-- 无法自动验证的项必须标注并写明缺什么条件才能验证: 硬件事实类写入对应 truth table,未确认项标 `待真机确认` 或列入 `待裁决项`;验证进度类写入 `docs/bsp/status.md` 的 `## 下一步`.
+- 无法自动验证的项必须标注并写明缺什么条件才能验证: 硬件事实类写入对应 truth table,未确认项标 `待真机确认` 或列入 `待裁决项`;验证进度类写入 `docs/bsp/status.md` 的 `## 未验证 / 下一步`.
 - 调试日志可以临时增加,但必须服务于明确假设;得出结论并修复后,应删除或降级临时日志.
 - 构建 ESP-IDF 工程前使用 `source ~/esp/esp-idf/export.sh`.
 - 项目构建命令优先使用 `idf.py build`;示例通过 `examples/build.sh` 构建, 构建目录统一为 `build/`,不要自造其他目录名.
@@ -67,14 +66,8 @@
 
 ## 7. 当前阶段注意事项
 
-- xtrack 是正式承载 app;板侧接入 (`main/` 里用 BSP 打开 UI/LVGL,调 `hal_init()` 和 `app_init()`,再进 `bsp_ui_process()` 循环) 是当前里程碑,在此之前 App 只在 PC 模拟器上验证.
-- App 的 HAL 缝已知断裂: `hal_gps_get_info()` 没有调用者,`dp_gps.c` 自己造模拟轨迹;板侧接入前先定案 (候选: HAL 只搬 NMEA 字节, 解析放 App 层).
-- 屏幕布局按 466x466 圆屏设计,圆屏安全区和 DoerS3 320x240 的适配未完成,见 `docs/app/status.md`.
-- 当前优先保证 DoerS3 路径稳定可用;AuraS3 可以先保留 stub.
-- DoerS3 硬件事实以 `docs/hw/boards/doers3/truth_table.md` 为准;若实现与真值表冲突,应先记录差异再修改.
-- AuraS3 硬件事实以 `docs/hw/boards/auras3/truth_table.md` 为准;若实现与真值表冲突,应先记录差异再修改. truth table 中标注待确认的项,当前允许对应 board port 返回 `ESP_ERR_NOT_SUPPORTED` 或保留 stub.
-- Audio 的承诺边界见 `docs/bsp/capabilities.md`,信号链,通道模型和用法见 `docs/bsp/audio.md`.
-- AuraS3 full-duplex 和 TDM 回采已真机验证;DoerS3 `supports_full_duplex` 暂为 `false`,复测前 app 不应依赖该路径.
-- AEC 不在 BSP 范围;回采通道只作为参考信号提供给 app.
-- shell 不是 BSP 的一部分;`components/bsp` 不应依赖 shell.
-- 修改 board port 代码后,应同步检查对应 truth table (`docs/hw/boards/<board>/truth_table.md`) 是否需要更新.例如 pin 分配变化,bus 类型切换,I2C 地址修正,新增或删除外设等都应反映到 truth table 中.
+- 当前里程碑和已知限制以 `docs/app/status.md` 和 `docs/bsp/status.md` 为准.
+- 板级硬件事实以对应 truth table 为准; 若实现与 truth table 冲突, 应先记录差异再修改. truth table 中标注待确认的项, 当前允许对应 board port 返回 `ESP_ERR_NOT_SUPPORTED` 或保留 stub.
+- Audio 文档入口见 `docs/bsp/capabilities.md` (能力) 和 `docs/bsp/audio.md` (信号链, 通道模型与用法).
+- shell 是可选调试组件, 边界见 `components/shell/README.md`.
+- 修改 board port 代码后, 应同步检查对应 truth table (`docs/hw/boards/<board>/truth_table.md`) 是否需要更新.

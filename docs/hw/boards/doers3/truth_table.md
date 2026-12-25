@@ -15,8 +15,6 @@
 
 - `i2c` 扫描 (2026-10-08, sha `32e06a9`): 4/4 PASS; 扫描到上表 5 个设备, 总线上无其他在线地址.
 
-当前 BSP 使用 common I2C bus owner,DoerS3 board wrapper 负责传入 `IO1/IO2` pin,port 和 speed.
-
 ## 2. IO 扩展, PCA9557
 
 | PCA9557 引脚 | 连接信号 | 当前 BSP 用途 |
@@ -40,13 +38,6 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 | RST | 系统复位网络 `RESET` | 与模块 EN 共用,无独立 GPIO |
 | Backlight | `IO42_LCD_BL` | LEDC backlight |
 
-当前 BSP 约定:
-
-- Display native contract 为 little-endian RGB565.
-- ST7789 `.data_endian = LCD_RGB_DATA_ENDIAN_LITTLE`.
-- DoerS3 LVGL flush 直接传 LVGL RGB565 buffer,不做 byte swap.
-- Display/UI 真机已确认正常.
-
 复测通过 (2026-10-09, sha `f416fd8`): 7/7 PASS, 3 个人工项 `yes`.
 
 - 覆盖: desc/open-close, 二次 open 拒绝, 参数校验, done 回调计数, 分块写, 全屏五色顺序, 居中图案对称, 左边缘标记.
@@ -54,7 +45,7 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 
 ### Backlight, LEDC PWM
 
-背光 `IO42_LCD_BL`,LEDC 5 kHz / 13-bit duty / `output_invert=true`;与已删除的 `06-lcd` 例程的配置差异见 §5.
+背光 `IO42_LCD_BL`,LEDC 5 kHz / 13-bit duty / `output_invert=true`;与已删除的 `06-lcd` 例程的配置差异见 §4.
 
 复测 (2026-10-09, sha `0f54ecd`): 6/6 PASS, 2 个人工项 `yes`.
 
@@ -70,7 +61,6 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 | 按下极性 | 按下 = 低,松开 = 高 | 原理图注 `BOOT按键 / 用户按键` |
 
 - `GPIO0` 同时是 ROM 下载模式 strap 脚;BSP 只在运行期按输入读取,不驱动,不影响下载模式.
-- BSP 承诺 (瞬时电平,无去抖/事件) 见 `docs/bsp/capabilities.md`.
 
 真机验证通过 (2026-10-10, sha `75f11a2-dirty`): 4/4 PASS, 含引导式按住/松开;之后已按例程核对闭环删除 `01-boot_key`.
 
@@ -78,13 +68,8 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 
 | 信号 | 连接 |
 |---|---|
-| I2C SDA | `IO1_I2C_SDA` |
-| I2C SCL | `IO2_I2C_SCL` |
 | RESET | 系统复位网络 `RESET` (与模块 EN, LCD RST 共用) |
 | EINT | 未接 |
-| I2C 地址 | `0x38` |
-
-当前 BSP 使用 private `ft6336` driver,public API 返回 BSP 自有 touch point 结构.
 
 复测 (2026-10-10, sha `caeaa8a`): 5/5 PASS.
 
@@ -96,13 +81,10 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 
 | 信号 | 连接/值 | 备注 |
 |---|---|---|
-| I2C SDA / SCL | `IO1_I2C_SDA` / `IO2_I2C_SCL` | 主 I2C |
-| I2C 地址 | `0x6A` | 真机 `i2c_scan` 确认 |
 | 中断脚 | 未连接 | 当前 BSP polling,不使用中断 |
 
 复测 (2026-10-09, sha `e6ed4b6`): 6/6 PASS.
 
-- `open()` 契约: 只完成配置和独占,单位 `m/s^2` / `rad/s`;首样本由调用方用 `bsp_imu_is_data_ready()` 把关.
 - 实测 accel 模长 9.91~9.96 m/s^2,静态 gyro 噪声约 0.14 rad/s,温度约 31.1 ℃.
 - `CTRL1` 的 `BE` 位实证: 写 `0x60` (`BE=1`) 时芯片仍按小端输出;现驱动显式写 `0x40` (`ADDR_AI=1`, `BE=0`) 与小端解析对齐,手册 Table 22 与实测矛盾处按实测记录.
 
@@ -114,8 +96,6 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 | CLK | `IO47_SD_CLK` |
 | DAT0 | `IO21_SD_DAT0` |
 
-当前 BSP 支持 FAT mount,DoerS3 真机已确认 SD 卡可挂载.
-
 复测 (2026-10-09, sha `5fecc25`): 8/8 PASS.
 
 - 卡信息: `SDABC`, SDHC, 30003.5 MB, 1-bit @ 20 MHz;覆盖 mount/unmount, 信息查询, 挂载点校验和 4096 字节写读回.
@@ -124,8 +104,6 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 
 | 信号 | 连接 |
 |---|---|
-| SCCB SDA | `IO1_I2C_SDA` |
-| SCCB SCL | `IO2_I2C_SCL` |
 | PWDN | `DVP_PWDN`,来自 PCA9557 IO2 |
 | VSYNC | `IO3_DVP_VSYNC` |
 | HREF | `IO46_DVP_HREF` |
@@ -147,12 +125,8 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 - XCLK: `20MHz`.
 - SCCB 使用 DoerS3 公共 I2C bus.
 - `DVP_PWDN=0` 为工作态.
-- Public camera API 只承诺单帧采集: `open -> capture -> release_frame -> close`.
 
-`examples/camera` 取景说明:
-
-- byte-swap 原因: camera 输出 big-endian RGB565,display native contract 为 little-endian RGB565.
-- 实测约 10 FPS (QVGA RGB565 ~153KB/frame + SPI DMA `@80MHz`).
+实测约 10 FPS (QVGA RGB565 ~153KB/frame + SPI DMA `@80MHz`).
 
 复测 (2026-10-10, sha `d914bab`): 1/1 PASS.
 
@@ -165,8 +139,6 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 
 | 信号 | ESP32-S3 / 板级网名 | 连接到 | 用途 |
 |---|---|---|---|
-| I2C SDA | `IO1_I2C_SDA` | ES8311 / ES7210 | codec 控制总线 |
-| I2C SCL | `IO2_I2C_SCL` | ES8311 / ES7210 | codec 控制总线 |
 | MCLK | `IO38_I2S_MCK` | ES8311 `MCLK` + ES7210 `MCLK` | 两个 codec 共用主时钟 |
 | BCLK | `IO14_I2S_BCK` | ES8311 `SCLK` + ES7210 `SCLK` | 两个 codec 共用 bit clock |
 | LRCK/WS | `IO13_I2S_WS` | ES8311 `LRCK` + ES7210 `LRCK` | 两个 codec 共用 word select |
@@ -174,30 +146,11 @@ PCA9557 是 DoerS3 board-private helper,不进入 public BSP API.
 | I2S DI | `IO12_I2S_DI` | ES7210 `SDOUT1/TDMOUT`,串 `R36=51R` | ES7210 录音/TDM 数据输出到 ESP32-S3 |
 | PA EN | `PA_EN` | NS4150B `CTRL`,来自 PCA9557 IO1 | 功放使能,默认下拉关闭 |
 
-#### Codec 地址与角色
+通道模型和用法不在本表, 见 `docs/bsp/audio.md`; 本板 I2C 地址见 §1.
 
-| 芯片 | 7-bit I2C 地址 | 原理图角色 | BSP 默认角色 |
-|---|---:|---|---|
-| ES8311 | `0x18` | DAC 输出到功放;`ASDOUT` 未接;`MIC1P/MIC1N/MICBIAS` 未用 | playback codec,仅 DAC |
-| ES7210 | `0x41` | 多路 ADC,`SDOUT1/TDMOUT` 接 ESP32-S3 `DI` | record codec,默认 MIC1/MIC2 stereo |
+#### Audio 验证记录
 
-#### 模拟音频路径
-
-| 路径 | 原理图连接 | BSP 含义 |
-|---|---|---|
-| 播放 | ESP32-S3 `IO45_I2S_DO` -> ES8311 `DSDIN` -> ES8311 `OUTP/OUTN` -> NS4150B -> 喇叭接口 | 默认播放路径 |
-| 板载双麦 | MIC1 -> ES7210 `MIC1P/MIC1N`;MIC2 -> ES7210 `MIC2P/MIC2N`;`MICBIAS12` 给 MIC1/MIC2 偏置 | 默认录音路径,16-bit stereo |
-| 播放回采 | ES8311 `OUTP/OUTN` -> `R34/R35=0R` -> ES7210 `MIC3P/MIC3N` | 回采通道 (TDM slot 1);BSP 已实现同一设计,DoerS3 未复测 |
-| 未使用 | ES8311 `ASDOUT` 未接;ES8311 `MIC1P/MIC1N/MICBIAS` 未接;ES7210 `SDOUT2/TDMIN` 侧 `R37=0R NC` | 不应设计为 ES8311 ADC 录音或 codec 级联 TDM |
-
-#### Audio 注意事项
-
-- 录音走 ES7210;不要把 ES8311 当作录音 ADC 使用 (`ASDOUT` 未接).
-- ES7210 `MIC3` 是 ES8311 模拟输出回采,不是第三个板载麦克风.
-- 只录 `MIC1/MIC2` 时使用 standard I2S stereo 即可,不需要 TDM.
-- 同时录 `MIC1/MIC2` 和回采由 TDM 会话实现,通道顺序 `[MIC1, 回采, MIC2]`;语义见 `docs/bsp/audio.md`,DoerS3 未复测.
-- 播放和录音共用 `MCLK/BCLK/LRCK`,同时启用时 sample rate / bit width / frame 配置必须一致.
-- 播放路径真机确认过 (旧口径);新流程和回采待复测,`supports_full_duplex` 暂为 `false`.
+- 播放路径已真机确认; 新流程, 回采和 full-duplex 未复测, `supports_full_duplex` 为 `false`.
 
 ### GNSS, P1 外部接口 J2
 
@@ -216,29 +169,11 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 - 覆盖: open/close/reopen, 首包 NMEA 报文.
 - 室内无定位 (RMC `V`, GGA 0 星) 也持续输出 `GNRMC` / `GNVTG` / `GNGGA` / `GNGSA`;验证只要求报文到达, 不要求定位.
 
-## 4. 当前 BSP 能力和验证状态
-
-| BSP 模块 | DoerS3 状态 |
-|---|---|
-| `bsp_board` | 已实现,真机确认;shell `bsp info` desc: touch/backlight/imu/gnss/sdcard/audio 为 yes,pmu/rtc (无硬件) 与 camera (本 app 未开 `CONFIG_BSP_ENABLE_CAMERA`) 为 no (2026-10-10, sha `d849d5e`) |
-| `bsp_display` | ST7789 已实现,little-endian native contract 真机确认;复测通过 7/7 (2026-10-09, sha `f416fd8`) |
-| `bsp_ui` | LVGL display/indev/背光组合通路;复测通过 6/6 (2026-10-10, sha `98bd54d`) |
-| `bsp_touch` | FT6336 已实现;复测通过 5/5 (2026-10-10, sha `caeaa8a`) |
-| `bsp_backlight` | LEDC backlight 已实现;复测通过 6/6 (2026-10-09, sha `0f54ecd`) |
-| `bsp_key` | `GPIO0` BOOT/用户键,工作正常;真机验证 4/4 PASS (2026-10-10, sha `75f11a2-dirty`);`01-boot_key` 例程已删除 |
-| `bsp_sdcard` | 1-bit SDMMC mount 已实现,真机确认 |
-| `bsp_imu` | QMI8658 已实现;复测通过 6/6 (2026-10-09, sha `e6ed4b6`) |
-| `bsp_audio` | 会话模型 (record mask,TDM 回采,full-duplex) 已对齐实现;播放真机确认,新流程未复测 |
-| `bsp_camera` | GC0308 QVGA RGB565 单帧采集;复测通过 1/1 (2026-10-10, sha `d914bab`) |
-| `bsp_gnss` | MAX-M10S UART NMEA 已实现;复测通过 2/2 (2026-10-10, sha `646235d`) |
-
-## 5. 例程对照结论
+## 4. 例程对照结论
 
 对照 `docs/code/doers3/` 例程源码,逐项核对初始化序列,地址和取值;一致项已由 driver 覆盖,差异项按下表记录"例程行为 / 本仓库取舍 / 理由".各条目附对应的真机复测 sha;已核对完毕的例程从 `docs/code/` 删除.
 
 ### 01-boot_key -> `bsp_key`
-
-一致项: 按键接 GPIO0,内部上拉,按下为低电平 (`GPIO_INTR_NEGEDGE` 隐含"按下=下降沿"),按下时读到 `0`, 松开读到 `1`,与 `bsp_key_is_pressed()` 的电平语义一致.
 
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
@@ -250,20 +185,16 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 
 ### 02-attitude -> `bsp_imu`
 
-一致项: 地址 `0x6A`,WHO_AM_I `0x05`,`CTRL1` 地址自增,`CTRL7` bit0/bit1 使能 accel/gyro,`STATUS0 & 0x03` 判数据就绪,`AX_L` 起 12 字节 burst 小端解析.
-
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
 | `RESET` (`0x60`) 写 `0xB0` 后等 10 ms | 不复位,直接写配置 | 复位不是硬件约束;上电默认配置下直接配置,双板真机复测稳定 |
 | `CTRL1` 写 `0x40` (`ADDR_AI=1`, `BE=0`) | 同样写 `0x40` (此前沿用 `BE=1`,已改为显式 `BE=0`) | 真机实证 `BE=1` 时芯片仍按小端输出,手册 Table 22 与实测矛盾处按实测;显式 `BE=0` 让配置和解析路径一致 |
 | accel `4G@250Hz` (`CTRL2=0x95`,含 self-test 位) | accel `8G@1000Hz` (`CTRL2=0x23`),不开 self-test | 覆盖更大动态范围;self-test 是产测动作,不放进 `open()` |
-| gyro `512dps@250Hz` (`CTRL3=0xD5`,含 self-test 位) | gyro 设定 `512dps@1000Hz` (`CTRL3=0x43`),不开 self-test | 本仓库自有取值;`CTRL3=0x43` 的 `gFS` 换算见 `docs/bsp/status.md` 挂起项 |
+| gyro `512dps@250Hz` (`CTRL3=0xD5`,含 self-test 位) | gyro 设定 `512dps@1000Hz` (`CTRL3=0x43`),不开 self-test | 本仓库自有取值; `gFS` 换算待确认, 见 `docs/bsp/status.md` |
 | `CTRL7` 使能后不等首样本,主循环未就绪时沿用旧值 | `open()` 只配置,调用方用 `bsp_imu_is_data_ready()` 等首样本 | 明确契约,避免把未产出的零值样本当有效读数 |
 | I2C `100 kHz` | `400 kHz` | 与全板 I2C 速率统一 |
 
 ### 03-micro_sd -> `bsp_sdcard`
-
-一致项: 引脚 CLK `IO47` / CMD `IO48` / D0 `IO21`,1-bit SDMMC,内部上拉,`max_files=5`,20 MHz,挂载点 `/sdcard`.
 
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
@@ -273,7 +204,7 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 
 ### 06-lcd -> `bsp_display`
 
-一致项: MOSI `IO40` / SCLK `IO41` / DC `IO39` / RST 接系统复位网络 `RESET` (无独立 GPIO), 背光 `IO42`;PCA9557 `LCD_CS` (IO0);SPI mode 2, cmd/param 8 bit, 16 bpp, `320x240`, `pclk 80 MHz`, `trans_queue_depth 10`;`invert_color(true)` + `swap_xy(true)` + `mirror(true, false)`;LEDC 5 kHz, `output_invert=true`.
+BSP 配置: SPI2, mode 2, cmd/param 8-bit, 16 bpp, `invert_color`+`swap_xy`+`mirror(true,false)`, LEDC timer0 13-bit, native little-endian RGB565.
 
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
@@ -284,7 +215,7 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 
 ### 07-lcd_camera -> `bsp_camera`
 
-一致项: DVP 引脚组 (D0..D7 `IO16`/`IO18`/`IO8`/`IO17`/`IO15`/`IO6`/`IO4`/`IO9`, XCLK `IO5`, PCLK `IO7`, VSYNC `IO3`, HREF `IO46`);SCCB 走公共 I2C (`pin_sccb_sda = -1`);PWDN 经 PCA9557 IO2, `0` 为工作态;`PIXFORMAT_RGB565` + `FRAMESIZE_QVGA`;`fb_location = PSRAM`, `grab_mode = CAMERA_GRAB_WHEN_EMPTY`;相机 XCLK 用 LEDC `timer1` / `channel1`, 背光 `timer0` (07 例程的 LCD 部分与 06 仅此 timer 不同, 且与本仓库一致;背光分辨率取舍见 06 条目).
+BSP 配置: QVGA RGB565, PSRAM 单帧 (`fb_count=1`, `CAMERA_GRAB_WHEN_EMPTY`), camera XCLK 用 LEDC timer1/channel1.
 
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
@@ -297,16 +228,12 @@ DoerS3 真机已确认可收到有效 NMEA,RMC/GGA parser 正常.模块资料: `
 
 #### touch 部分
 
-一致项: I2C 地址 `0x38`,走主 I2C (`IO1` / `IO2`);RESET 无 GPIO 控制, EINT 未接, 双方都是纯轮询.
-
 | 例程行为 | 本仓库取舍 | 理由 |
 |---|---|---|
 | `esp_lcd_touch_ft5x06` 组件 + `lvgl_port` 直接注册 LVGL indev | private `ft6336` driver, 公共 API 返回 BSP 自有 point 结构, LVGL 绑定在 `bsp_ui` | 小 IC driver 私有化;公共 API 不暴露第三方 touch 类型 |
 | `x_max = 240`, `y_max = 320`, `swap_xy = 1`, `mirror_x = 1`, `mirror_y = 0` | `x_max = 319`, `y_max = 239`, `swap_xy = 1`, `mirror_x = 0`, `mirror_y = 1` | 两个 driver 坐标约定不同, 配置值不可互搬;本仓库配置经真机五点检查验证 |
 
 #### ui 部分
-
-一致项: 画面来源都用 LVGL 自带 demo;面板 `320x240` RGB565.
 
 复测 (2026-10-10, sha `98bd54d`): 6/6 PASS, 1 个人工项 `yes` (widgets demo 渲染完整, 触摸跟手).
 

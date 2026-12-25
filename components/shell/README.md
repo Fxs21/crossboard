@@ -3,7 +3,7 @@
 `shell` 是一个基于 ESP-IDF `esp_console` 的轻量命令行组件.
 它提供最小文件系统浏览能力和可选 BSP 调试命令, 适合在串口或 USB 控制台做板级调试.
 
-它不是 BSP: BSP 不依赖 shell, 根应用也不必依赖 shell; shell 通过 BSP public API 暴露调试命令, 用于自己的本地调试固件或临时验证程序.
+它是独立调试组件, 不属于 BSP; 通过 BSP public API 暴露调试命令, 用于本地调试固件或临时验证程序.
 
 ## 1. 当前能力范围
 
@@ -85,28 +85,14 @@ void app_main(void)
 可直接参考可运行示例: `examples/shell/main/example_shell.c`.
 该示例打印当前编译进来的 BSP board 名称, 注册 `/sdcard` 路径后从 `/` 启动 shell; SD 卡在运行 `sd mount` 时挂载, 未插卡不影响 `i2c_scan` 等其它命令.
 
-### 多板型配套运行
+### 多板型运行
 
-shell 的示例入口是 `examples/shell`, 它不单独选择硬件, 板型由 `examples/build.sh` 的第二个参数决定. 在 DoerS3 / AuraS3 之间切换:
-
-```sh
-cd examples
-
-./build.sh shell doer build flash monitor
-./build.sh shell aura build flash monitor
-```
-
-`build.sh` 为每个 app 生成 app-local `sdkconfig` 和 `build/`, 并在切换 board 时自动清理两者, 不需要手工删除旧配置. AuraS3 通过板载 USB 直连时, 它会额外写入 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`, 让 `esp_console` REPL 走 USB Serial/JTAG 控制台.
-
-启动后可先看日志里的 BSP board 名称, 再执行 `bsp_info` / `i2c_scan` 交叉确认.
+示例入口是 `examples/shell`, 换板构建方式见 `examples/README.md`. 启动后可先看日志里的 BSP board 名称, 再执行 `bsp_info` / `i2c_scan` 交叉确认.
 
 ## 5. 设计边界
 
 该组件当前定位是调试工具, 不是产品功能框架:
 
-- 提供 REPL 生命周期管理.
-- 提供基本目录浏览命令.
-- 提供可选 BSP 调试命令.
 - BSP 调试命令只使用 BSP public API.
 - BSP 调试命令默认按命令临时 `open` / 操作 / `close`.
 - 需要保持硬件状态的命令可以持有调试 handle, 例如 `backlight set` 会保持 PWM 输出.

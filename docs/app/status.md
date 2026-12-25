@@ -13,7 +13,7 @@
 
 - 板侧未接入: `main/main.c` 还是空入口,板侧 HAL (clock / gps / power) 和 UI 接线都没有;在此之前 App 只在 PC 模拟器上验证.
 - GPS 数据链断裂: `hal_gps_get_info()` 在 App 内没有调用者,`dp_gps.c` 自己造模拟轨迹;板侧接入前先定案 (候选: HAL 只搬 NMEA 字节, 解析放 App 层, PC 端喂罐头数据).
-- 布局底稿按 480x320 横屏设计, 现在模拟器和 AuraS3 都是 466x466 圆屏: 圆屏内接安全区只有约 330x330, `pages/status_bar` 的全宽条和 `pages/dialplate` 的上下数据带会被裁, 需要按圆屏适配;DoerS3 320x240 的适配同样待做.
+- 布局底稿按 480x320 横屏设计; 现有 466x466 圆屏和 DoerS3 320x240 需适配. 圆屏下 `pages/status_bar` 的全宽条和 `pages/dialplate` 的上下数据带会被裁切, 安全区几何见 AuraS3 truth table.
 - 输入模型: PC 是鼠标拖动 + 滚轮 (滚轮映射成 encoder 做组内焦点导航), 板子是电容触摸, 没有编码器;拖动返回 (`pm_root_enable_drag()`) 目前没有任何页面启用, 阈值和轴向待实测定案 (轴向由全局动画方向推出, 当前是纵向).
 - 板侧 HAL 目前只会是模拟数据 (PC 侧 `sim/hal/` 已经是), 真实 BSP 能力 (GNSS / PMU / RTC) 未接入.
 - `sim/main.c` 的圆形遮罩和截图通道 (`PROTO_SHOT`) 是临时脚手架, 布局定案后删除.
