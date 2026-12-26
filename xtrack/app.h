@@ -11,8 +11,7 @@
  * @endcode
  */
 
-#ifndef APP_H
-#define APP_H
+#pragma once
 
 #include "data_center/data_center.h"
 #include "page_manager/page_manager.h"
@@ -31,5 +30,3 @@ extern page_manager_t g_pm;
  *         Must be called AFTER lv_init() and hal_init().
  */
 void app_init(void);
-
-#endif /* APP_H */

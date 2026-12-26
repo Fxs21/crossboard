@@ -31,7 +31,7 @@ void app_init(void)
     lv_obj_clear_flag(lv_screen_active(), LV_OBJ_FLAG_SCROLLABLE);
 
     /* Set screen background to black. Without this, the default theme
-     * (or display background) shows through during page transitions —
+     * (or display background) shows through during page transitions --
      * typically a white flash between unload and load.  Matches X-Track. */
     lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), 0);
@@ -73,7 +73,7 @@ void app_init(void)
     pm_install(&g_pm, &sysinfo.base);
 
     static page_livemap_t livemap;
-    page_livemap_init(&livemap, g_data_center);
+    page_livemap_init(&livemap);
     pm_install(&g_pm, &livemap.base);
 
     pm_push(&g_pm, "Startup", NULL);

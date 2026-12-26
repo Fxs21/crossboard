@@ -1,6 +1,6 @@
 /**
  * @file startup_model.c
- * @brief Startup Model — init/deinit + StatusBar control
+ * @brief Startup Model -- init/deinit + StatusBar control
  *
  * Creates an Account and subscribes to "StatusBar" to send
  * the APPEAR command when the startup page finishes.
@@ -14,8 +14,9 @@
 
 void startup_model_init(startup_model_t *m, data_center_t *dc)
 {
-    if (!m || !dc)
+    if (!m || !dc) {
         return;
+    }
 
     m->account = account_create(dc, "StartupModel", 0, NULL);
     if (!m->account) {
@@ -33,8 +34,9 @@ void startup_model_init(startup_model_t *m, data_center_t *dc)
 
 void startup_model_deinit(startup_model_t *m)
 {
-    if (!m)
+    if (!m) {
         return;
+    }
 
     if (m->account) {
         account_destroy(m->account);
@@ -44,8 +46,9 @@ void startup_model_deinit(startup_model_t *m)
 
 void startup_model_show_status_bar(startup_model_t *m)
 {
-    if (!m || !m->account)
+    if (!m || !m->account) {
         return;
+    }
 
     status_bar_info_t info;
     memset(&info, 0, sizeof(info));

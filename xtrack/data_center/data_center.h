@@ -11,8 +11,7 @@
  *
  * Fields are fully public (same design as X-Track).
  */
-#ifndef DATA_CENTER_H
-#define DATA_CENTER_H
+#pragma once
 
 #include "account.h"
 
@@ -29,7 +28,7 @@ typedef struct data_center_t {
  * @brief  Create a DataCenter and its embedded main account
  * @retval Pointer to the new DataCenter, or NULL on allocation failure
  * @note   Creates an embedded main account with id "main" (no separate
- *         heap allocation — it lives inside the data_center_t struct).
+ *         heap allocation -- it lives inside the data_center_t struct).
  *         The main account is NOT in pool and auto-subscribes to every
  *         account registered via data_center_add_account().
  */
@@ -39,7 +38,7 @@ data_center_t *data_center_create(void);
  * @brief  Destroy a DataCenter and all its accounts
  * @param  data_center: Pointer to the DataCenter to destroy
  * @note   Destroys all pool accounts first, then cleans up the embedded
- *         main account (no free — it is part of the struct),
+ *         main account (no free -- it is part of the struct),
  *         then frees the DataCenter itself. Accounts are removed from
  *         their subscribers' publisher lists during cleanup.
  *         After this call the pointer is invalid.
@@ -68,8 +67,7 @@ account_t *data_center_find_account(data_center_t *data_center, const char *id);
  * @note   On success, the main_account is auto-subscribed to the new
  *         account (added to each other's subscriber/publisher lists).
  */
-account_err_t data_center_add_account(data_center_t *data_center,
-                                      account_t *account);
+account_err_t data_center_add_account(data_center_t *data_center, account_t *account);
 
 /**
  * @brief  Unregister an account from the DataCenter
@@ -86,5 +84,3 @@ void data_center_remove_account(data_center_t *data_center, account_t *account);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* DATA_CENTER_H */

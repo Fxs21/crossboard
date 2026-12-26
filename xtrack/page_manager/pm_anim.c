@@ -18,26 +18,26 @@
 
 load_anim_t page_anim_type(page_t *page)
 {
-    if (page->priv.anim.override.active)
+    if (page->priv.anim.override.active) {
         return page->priv.anim.override.anim_type;
+    }
     return page->manager->anim_type;
 }
 
 uint16_t page_anim_time(page_t *page)
 {
-    if (page->priv.anim.override.active &&
-        page->priv.anim.override.anim_time > 0)
+    if (page->priv.anim.override.active && page->priv.anim.override.anim_time > 0) {
         return page->priv.anim.override.anim_time;
+    }
     return page->manager->anim_time ? page->manager->anim_time : 300;
 }
 
 lv_anim_path_cb_t page_anim_path(page_t *page)
 {
-    if (page->priv.anim.override.active &&
-        page->priv.anim.override.anim_path != NULL)
+    if (page->priv.anim.override.active && page->priv.anim.override.anim_path != NULL) {
         return page->priv.anim.override.anim_path;
-    return page->manager->anim_path ? page->manager->anim_path
-                                    : lv_anim_path_ease_out;
+    }
+    return page->manager->anim_path ? page->manager->anim_path : lv_anim_path_ease_out;
 }
 
 typedef struct pm_anim_attr_t {
@@ -224,8 +224,9 @@ static void on_anim_finish(lv_anim_t *a)
     LOG_I(TAG, "Page(%s) anim done", page->name);
 
     page->priv.anim.is_busy = false;
-    if (pm->busy_count > 0)
+    if (pm->busy_count > 0) {
         pm->busy_count--;
+    }
 
     /* Advance to the appropriate next state */
     if (page->priv.anim.is_entering) {
@@ -261,8 +262,8 @@ void pm_anim_start(page_t *page)
     }
 
     lv_display_t *disp = lv_display_get_default();
-    lv_coord_t w = lv_display_get_horizontal_resolution(disp);
-    lv_coord_t h = lv_display_get_vertical_resolution(disp);
+    lv_coord_t w       = lv_display_get_horizontal_resolution(disp);
+    lv_coord_t h       = lv_display_get_vertical_resolution(disp);
 
     pm_anim_attr_t attr;
     if (!pm_get_anim_attr(atype, w, h, &attr)) {
@@ -308,7 +309,7 @@ void pm_anim_start(page_t *page)
     lv_coord_t drag_start = page->priv.drag.exit_pos;
     if (!page_enters && !is_push && drag_start != 0) {
         page->priv.drag.exit_pos = 0; /* consume */
-        start_val = drag_start;
+        start_val                = drag_start;
     }
 
     if (start_val == end_val) {
@@ -340,13 +341,14 @@ void pm_anim_start(page_t *page)
     lv_anim_set_values(&a, start_val, end_val);
 
     uint16_t full_time = page_anim_time(page);
-    int32_t  full_dist = end_val - orig_start;
-    int32_t  rem_dist  = end_val - start_val;
+    int32_t full_dist  = end_val - orig_start;
+    int32_t rem_dist   = end_val - start_val;
     if (full_dist != 0) {
         uint32_t full_abs = (uint32_t)(full_dist < 0 ? -full_dist : full_dist);
-        uint32_t rem_abs  = (uint32_t)(rem_dist  < 0 ? -rem_dist  : rem_dist);
-        if (rem_abs < full_abs)
+        uint32_t rem_abs  = (uint32_t)(rem_dist < 0 ? -rem_dist : rem_dist);
+        if (rem_abs < full_abs) {
             full_time = (uint16_t)((int64_t)full_time * rem_abs / full_abs);
+        }
     }
     lv_anim_set_time(&a, full_time);
 

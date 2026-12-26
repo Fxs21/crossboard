@@ -16,11 +16,13 @@
 static void timer_cb(lv_timer_t *timer)
 {
     account_t *account = (account_t *)lv_timer_get_user_data(timer);
-    if (!account)
+    if (!account) {
         return;
+    }
 
-    if (!account->priv.callback)
+    if (!account->priv.callback) {
         return;
+    }
 
     account_event_param_t param;
     param.event = ACCOUNT_EVENT_TIMER;
@@ -31,11 +33,12 @@ static void timer_cb(lv_timer_t *timer)
     account->priv.callback(account, &param);
 }
 
-account_t *account_create(data_center_t *data_center, const char *id,
-                          uint32_t buf_size, void *user_data)
+account_t *account_create(data_center_t *data_center, const char *id, uint32_t buf_size,
+                          void *user_data)
 {
-    if (!data_center || !id)
+    if (!data_center || !id) {
         return NULL;
+    }
 
     LOG_I(TAG, "Account[%s] creating...", id);
 
@@ -72,14 +75,16 @@ account_t *account_create(data_center_t *data_center, const char *id,
 
 void account_destroy(account_t *account)
 {
-    if (!account)
+    if (!account) {
         return;
+    }
 
     LOG_I(TAG, "Account[%s] deleting...", account->id);
 
     /* Free the latest-value buffer */
-    if (account->priv.value_buf)
+    if (account->priv.value_buf) {
         free(account->priv.value_buf);
+    }
 
     /* Delete timer */
     if (account->priv.timer) {
@@ -101,8 +106,9 @@ void account_destroy(account_t *account)
     }
 
     /* Remove from DataCenter pool */
-    if (account->data_center)
+    if (account->data_center) {
         data_center_remove_account(account->data_center, account);
+    }
 
     /* Free subscriber/publisher vectors */
     vector_free(&account->subscribers);
@@ -114,10 +120,12 @@ void account_destroy(account_t *account)
 
 account_t *account_subscribe(account_t *self, const char *pub_id)
 {
-    if (!self || !pub_id)
+    if (!self || !pub_id) {
         return NULL;
-    if (!self->data_center)
+    }
+    if (!self->data_center) {
         return NULL;
+    }
 
     if (strcmp(pub_id, self->id) == 0) {
         LOG_E(TAG, "%s tried to subscribe to itself", self->id);
@@ -125,17 +133,18 @@ account_t *account_subscribe(account_t *self, const char *pub_id)
     }
 
     account_t *publisher = data_center_find_account(self->data_center, pub_id);
-    if (!publisher)
-        return NULL;
-
-    if (vector_contains(&self->publishers, publisher)) {
-        LOG_E(TAG, "subscriber[%s] multi subscribe publisher[%s]", self->id,
-              pub_id);
+    if (!publisher) {
         return NULL;
     }
 
-    if (vector_push(&publisher->subscribers, self) != 0)
+    if (vector_contains(&self->publishers, publisher)) {
+        LOG_E(TAG, "subscriber[%s] multi subscribe publisher[%s]", self->id, pub_id);
         return NULL;
+    }
+
+    if (vector_push(&publisher->subscribers, self) != 0) {
+        return NULL;
+    }
 
     if (vector_push(&self->publishers, publisher) != 0) {
         vector_remove(&publisher->subscribers, self);
@@ -148,18 +157,20 @@ account_t *account_subscribe(account_t *self, const char *pub_id)
 
 account_err_t account_unsubscribe(account_t *self, const char *pub_id)
 {
-    if (!self || !pub_id)
+    if (!self || !pub_id) {
         return ACCOUNT_ERR_PARAM;
-    if (!self->data_center)
+    }
+    if (!self->data_center) {
         return ACCOUNT_FAIL;
+    }
 
     account_t *publisher = data_center_find_account(self->data_center, pub_id);
-    if (!publisher)
+    if (!publisher) {
         return ACCOUNT_ERR_NOT_FOUND;
+    }
 
     if (!vector_contains(&self->publishers, publisher)) {
-        LOG_W(TAG, "subscriber[%s] was not subscribed publisher[%s]", self->id,
-              pub_id);
+        LOG_W(TAG, "subscriber[%s] was not subscribed publisher[%s]", self->id, pub_id);
         return ACCOUNT_ERR_NOT_FOUND;
     }
 
@@ -170,12 +181,15 @@ account_err_t account_unsubscribe(account_t *self, const char *pub_id)
 
 account_err_t account_commit(account_t *self, const void *data, uint32_t size)
 {
-    if (!self || !data)
+    if (!self || !data) {
         return ACCOUNT_ERR_PARAM;
-    if (self->priv.value_size == 0)
+    }
+    if (self->priv.value_size == 0) {
         return ACCOUNT_ERR_NO_CACHE;
-    if (size != self->priv.value_size)
+    }
+    if (size != self->priv.value_size) {
         return ACCOUNT_ERR_SIZE;
+    }
 
     memcpy(self->priv.value_buf, data, size);
     self->priv.has_value = true;
@@ -184,12 +198,15 @@ account_err_t account_commit(account_t *self, const void *data, uint32_t size)
 
 account_err_t account_publish(account_t *self)
 {
-    if (!self)
+    if (!self) {
         return ACCOUNT_ERR_PARAM;
-    if (self->priv.value_size == 0)
+    }
+    if (self->priv.value_size == 0) {
         return ACCOUNT_ERR_NO_CACHE;
-    if (!self->priv.has_value)
+    }
+    if (!self->priv.has_value) {
         return ACCOUNT_ERR_NO_DATA;
+    }
 
     account_err_t retval = ACCOUNT_FAIL;
 
@@ -212,20 +229,23 @@ account_err_t account_publish(account_t *self)
     return retval;
 }
 
-account_err_t account_pull(account_t *self, const char *pub_id, void *data,
-                           uint32_t size)
+account_err_t account_pull(account_t *self, const char *pub_id, void *data, uint32_t size)
 {
-    if (!self || !pub_id || !data)
+    if (!self || !pub_id || !data) {
         return ACCOUNT_ERR_PARAM;
-    if (!self->data_center)
+    }
+    if (!self->data_center) {
         return ACCOUNT_FAIL;
+    }
 
     account_t *publisher = data_center_find_account(self->data_center, pub_id);
-    if (!publisher)
+    if (!publisher) {
         return ACCOUNT_ERR_NOT_FOUND;
+    }
 
-    if (!vector_contains(&self->publishers, publisher))
+    if (!vector_contains(&self->publishers, publisher)) {
         return ACCOUNT_ERR_NOT_FOUND;
+    }
 
     /* Try publisher's callback first */
     if (publisher->priv.callback) {
@@ -259,21 +279,23 @@ account_err_t account_pull(account_t *self, const char *pub_id, void *data,
     return ACCOUNT_ERR_NO_CALLBACK;
 }
 
-account_err_t account_notify(account_t *self, const char *target_id,
-                             const void *data, uint32_t size)
+account_err_t account_notify(account_t *self, const char *target_id, const void *data,
+                             uint32_t size)
 {
-    if (!self || !target_id)
+    if (!self || !target_id) {
         return ACCOUNT_ERR_PARAM;
-    if (!self->data_center)
+    }
+    if (!self->data_center) {
         return ACCOUNT_FAIL;
+    }
 
     account_t *target = data_center_find_account(self->data_center, target_id);
-    if (!target)
+    if (!target) {
         return ACCOUNT_ERR_NOT_FOUND;
+    }
 
     if (!vector_contains(&self->publishers, target)) {
-        LOG_W(TAG, "subscriber[%s] was not subscribed publisher[%s]", self->id,
-              target_id);
+        LOG_W(TAG, "subscriber[%s] was not subscribed publisher[%s]", self->id, target_id);
         return ACCOUNT_ERR_NOT_FOUND;
     }
 
@@ -290,23 +312,26 @@ account_err_t account_notify(account_t *self, const char *target_id,
     param.size  = size;
 
     account_err_t ret = target->priv.callback(target, &param);
-    if (ret != ACCOUNT_OK)
+    if (ret != ACCOUNT_OK) {
         LOG_E(TAG, "send failed: %d", ret);
+    }
     return ret;
 }
 
 void account_set_timer_period(account_t *account, uint32_t period_ms)
 {
-    if (!account)
+    if (!account) {
         return;
+    }
 
     if (account->priv.timer) {
         lv_timer_set_period(account->priv.timer, period_ms);
         return;
     }
 
-    if (period_ms == 0)
+    if (period_ms == 0) {
         return;
+    }
 
     account->priv.timer = lv_timer_create(timer_cb, period_ms, account);
     lv_timer_pause(account->priv.timer);
@@ -314,17 +339,20 @@ void account_set_timer_period(account_t *account, uint32_t period_ms)
 
 void account_set_timer_enable(account_t *account, int enable)
 {
-    if (!account || !account->priv.timer)
+    if (!account || !account->priv.timer) {
         return;
-    if (enable)
+    }
+    if (enable) {
         lv_timer_resume(account->priv.timer);
-    else
+    } else {
         lv_timer_pause(account->priv.timer);
+    }
 }
 
 void account_set_callback(account_t *account, account_cb_t cb)
 {
-    if (!account)
+    if (!account) {
         return;
+    }
     account->priv.callback = cb;
 }

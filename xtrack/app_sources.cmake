@@ -18,6 +18,7 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/data_proc/dp_clock.c"
     "${XTRACK_APP_DIR}/data_proc/dp_gps.c"
     "${XTRACK_APP_DIR}/data_proc/dp_power.c"
+    "${XTRACK_APP_DIR}/data_proc/dp_sport_status.c"
 
     "${XTRACK_APP_DIR}/page_manager/page.c"
     "${XTRACK_APP_DIR}/page_manager/page_manager.c"
@@ -42,10 +43,14 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/resource/resource_pool.c"
 
     "${XTRACK_APP_DIR}/utils/ds/vector.c"
+    "${XTRACK_APP_DIR}/utils/time_format.c"
 )
 
 file(GLOB XTRACK_APP_IMAGE_SRCS "${XTRACK_APP_DIR}/resource/image/*.c")
 list(APPEND XTRACK_APP_SRCS ${XTRACK_APP_IMAGE_SRCS})
+
+file(GLOB XTRACK_APP_FONT_SRCS "${XTRACK_APP_DIR}/resource/font/*.c")
+list(APPEND XTRACK_APP_SRCS ${XTRACK_APP_FONT_SRCS})
 
 set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}"
@@ -59,6 +64,7 @@ set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}/pages/status_bar"
     "${XTRACK_APP_DIR}/pages/system_infos"
     "${XTRACK_APP_DIR}/resource"
+    "${XTRACK_APP_DIR}/resource/font"
     "${XTRACK_APP_DIR}/resource/image"
     "${XTRACK_APP_DIR}/utils"
     "${XTRACK_APP_DIR}/utils/ds"

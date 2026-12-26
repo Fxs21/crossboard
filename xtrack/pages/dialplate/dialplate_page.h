@@ -1,30 +1,17 @@
-/**
- * @file  dialplate_page.h
- * @brief Dialplate page — Presenter (wires View + Model)
- *
- * The root/home page of the application. Shows current time
- * from the "Clock" DataProc node.
- *
- * Architecture (X-Track pattern):
- *   page_dialplate_t (Presenter)
- *     +-- dialplate_view_t  (pure UI)
- *     +-- dialplate_model_t (Account + data)
- */
-#ifndef DIALPLATE_PAGE_H
-#define DIALPLATE_PAGE_H
+#pragma once
 
-#include "page_manager/page.h"
-#include "dialplate_view.h"
 #include "dialplate_model.h"
+#include "dialplate_view.h"
+#include "page_manager/page.h"
 
-typedef struct page_dialplate_t {
+typedef struct page_dialplate_t page_dialplate_t;
+
+struct page_dialplate_t {
     page_t base;
+    dialplate_view_t view;
+    dialplate_model_t model;
+    lv_timer_t *timer;
+    lv_obj_t *last_focus;
+};
 
-    dialplate_view_t view;   /**< UI widgets */
-    dialplate_model_t model; /**< Data subscription */
-} page_dialplate_t;
-
-/** Initialise the dialplate page (Presenter) */
-void page_dialplate_init(page_dialplate_t *p);
-
-#endif /* DIALPLATE_PAGE_H */
+void page_dialplate_init(page_dialplate_t *page);

@@ -10,8 +10,7 @@
  * Platform-specific display/input init is NOT here; on the PC simulator it
  * lives in hal_sdl.h, on the board it comes from the BSP.
  */
-#ifndef HAL_H
-#define HAL_H
+#pragma once
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,5 +26,3 @@ void hal_init(void);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* HAL_H */

@@ -1,6 +1,6 @@
 /**
  * @file dp_power.c
- * @brief DataProc node — Power/Battery
+ * @brief DataProc node -- Power/Battery
  *
  * Periodically reads HAL simulated battery and publishes
  * the power status to all subscribers.
@@ -36,8 +36,9 @@ static int on_power_event(account_t *account, account_event_param_t *param)
     }
 
     case ACCOUNT_EVENT_SUB_PULL: {
-        if (param->size != sizeof(hal_power_info_t))
+        if (param->size != sizeof(hal_power_info_t)) {
             return ACCOUNT_ERR_SIZE;
+        }
         hal_power_get_info((hal_power_info_t *)param->data);
         return ACCOUNT_OK;
     }

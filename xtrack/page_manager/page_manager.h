@@ -14,8 +14,7 @@
  * Pages are registered via pm_install() with a unique name, and
  * referenced by name in pm_push()/pm_replace().
  */
-#ifndef PAGE_MANAGER_H
-#define PAGE_MANAGER_H
+#pragma once
 
 #include "page.h"
 #include "vector.h"
@@ -92,8 +91,7 @@ void pm_install(page_manager_t *pm, page_t *page);
  *   pm_push(&g_pm, "Home", NULL);    // without stash
  * @endcode
  */
-bool pm_push(page_manager_t *pm, const char *name,
-             const page_stash_t *stash);
+bool pm_push(page_manager_t *pm, const char *name, const page_stash_t *stash);
 
 /**
  * @brief  Pop the top page and restore the previous one
@@ -116,8 +114,7 @@ bool pm_pop(page_manager_t *pm);
  *         parameters need to be passed.
  *         No-op if a switch is already in progress.
  */
-bool pm_replace(page_manager_t *pm, const char *name,
-                const page_stash_t *stash);
+bool pm_replace(page_manager_t *pm, const char *name, const page_stash_t *stash);
 
 /**
  * @brief  Pop all pages back to the root (bottom of stack)
@@ -180,5 +177,3 @@ void pm_root_enable_drag(page_manager_t *pm, page_t *page);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* PAGE_MANAGER_H */

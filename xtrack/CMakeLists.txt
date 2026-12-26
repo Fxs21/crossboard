@@ -14,3 +14,6 @@ idf_component_register(
     INCLUDE_DIRS ${XTRACK_APP_INCLUDE_DIRS}
     REQUIRES lvgl
 )
+
+# The imported X-Track font files use the LVGL v8 "simple" include switch.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LV_LVGL_H_INCLUDE_SIMPLE)

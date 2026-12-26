@@ -22,17 +22,19 @@ static page_t *pm_find_entry(page_manager_t *pm, const char *name)
 {
     for (int i = 0; i < pm->page_pool.count; i++) {
         page_t *p = (page_t *)pm->page_pool.items[i];
-        if (strcmp(p->name, name) == 0)
+        if (strcmp(p->name, name) == 0) {
             return p;
+        }
     }
     return NULL;
 }
 
-static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur,
-                         bool is_push, const page_stash_t *stash)
+static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur, bool is_push,
+                         const page_stash_t *stash)
 {
-    if (!pm || !cur)
+    if (!pm || !cur) {
         return false;
+    }
 
     pm->is_switch_req = true;
     pm->is_entering   = is_push;
@@ -51,10 +53,10 @@ static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur,
             /* Reuse existing buffer if size matches */
             buffer = cur->priv.stash.ptr;
         } else {
-            /* Size mismatch — free and realloc */
+            /* Size mismatch -- free and realloc */
             free(cur->priv.stash.ptr);
             cur->priv.stash.ptr = NULL;
-            buffer = malloc(stash->size);
+            buffer              = malloc(stash->size);
             if (!buffer) {
                 LOG_E(TAG, "stash realloc failed (%" PRIu32 " bytes)", stash->size);
                 return false;
@@ -64,14 +66,14 @@ static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur,
         memcpy(buffer, stash->ptr, stash->size);
         cur->priv.stash.ptr  = buffer;
         cur->priv.stash.size = stash->size;
-        LOG_I(TAG, "stash copied (%" PRIu32 " bytes) to Page(%s)", stash->size,
-              cur->name);
+        LOG_I(TAG, "stash copied (%" PRIu32 " bytes) to Page(%s)", stash->size, cur->name);
     }
 
     /* is_entering: cur = target, prev = departing */
     cur->priv.anim.is_entering = true;
-    if (prev)
+    if (prev) {
         prev->priv.anim.is_entering = false;
+    }
 
     /* Determine cur's starting state */
     if (cur->priv.is_cached && cur->root != NULL) {
@@ -82,8 +84,7 @@ static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur,
     } else if (cur->priv.state == PAGE_STATE_WILL_APPEAR) {
         /* Already in appear pipeline (e.g. cached page being restored) */
     } else {
-        LOG_W(TAG, "Page(%s) unexpected state %d, forcing LOAD", cur->name,
-              cur->priv.state);
+        LOG_W(TAG, "Page(%s) unexpected state %d, forcing LOAD", cur->name, cur->priv.state);
         cur->priv.state = PAGE_STATE_LOAD;
     }
 
@@ -98,36 +99,42 @@ static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur,
     /* Layer order */
     if (is_push) {
         /* New page on top */
-        if (prev && prev->root)
+        if (prev && prev->root) {
             lv_obj_move_foreground(prev->root);
-        if (cur->root)
+        }
+        if (cur->root) {
             lv_obj_move_foreground(cur->root);
+        }
     } else {
         /* Revealed page underneath, pop page on top (slides out) */
-        if (cur->root)
+        if (cur->root) {
             lv_obj_move_foreground(cur->root);
-        if (prev && prev->root)
+        }
+        if (prev && prev->root) {
             lv_obj_move_foreground(prev->root);
+        }
     }
     return true;
 }
 
 void pm_init(page_manager_t *pm)
 {
-    if (!pm)
+    if (!pm) {
         return;
+    }
     memset(pm, 0, sizeof(*pm));
     /* stack = NULL already from memset */
-    pm->anim_type = LOAD_ANIM_OVER_LEFT;
-    pm->anim_time = 500;
-    pm->anim_path = lv_anim_path_ease_out;
+    pm->anim_type          = LOAD_ANIM_OVER_LEFT;
+    pm->anim_time          = 500;
+    pm->anim_path          = lv_anim_path_ease_out;
     pm->root_default_style = NULL;
 }
 
 void pm_install(page_manager_t *pm, page_t *page)
 {
-    if (!pm || !page || !page->name)
+    if (!pm || !page || !page->name) {
         return;
+    }
 
     const char *name = page->name;
 
@@ -135,13 +142,11 @@ void pm_install(page_manager_t *pm, page_t *page)
     for (int i = 0; i < pm->page_pool.count; i++) {
         page_t *p = (page_t *)pm->page_pool.items[i];
         if (p == page) {
-            LOG_W(TAG, "pm_install: page %p already registered as '%s'",
-                  (void *)page, page->name);
+            LOG_W(TAG, "pm_install: page %p already registered as '%s'", (void *)page, page->name);
             return;
         }
         if (strcmp(p->name, name) == 0) {
-            LOG_W(TAG, "pm_install: name '%s' already registered (page %p)",
-                  name, (void *)p);
+            LOG_W(TAG, "pm_install: name '%s' already registered (page %p)", name, (void *)p);
             return;
         }
     }
@@ -158,13 +163,14 @@ void pm_install(page_manager_t *pm, page_t *page)
     LOG_I(TAG, "Page(%s) installed", name);
 }
 
-void pm_set_global_anim(page_manager_t *pm, load_anim_t anim, uint16_t time,
-                        lv_anim_path_cb_t path)
+void pm_set_global_anim(page_manager_t *pm, load_anim_t anim, uint16_t time, lv_anim_path_cb_t path)
 {
-    if (!pm)
+    if (!pm) {
         return;
-    if (anim >= LOAD_ANIM_LAST)
+    }
+    if (anim >= LOAD_ANIM_LAST) {
         anim = LOAD_ANIM_NONE;
+    }
     pm->anim_type = anim;
     pm->anim_time = time;
     pm->anim_path = path;
@@ -172,33 +178,36 @@ void pm_set_global_anim(page_manager_t *pm, load_anim_t anim, uint16_t time,
 
 void pm_set_root_default_style(page_manager_t *pm, lv_style_t *style)
 {
-    if (!pm)
+    if (!pm) {
         return;
+    }
     pm->root_default_style = style;
 }
 
 page_t *pm_top(page_manager_t *pm)
 {
-    if (!pm || !pm->stack)
+    if (!pm || !pm->stack) {
         return NULL;
+    }
     return STACK_TOP(pm->stack);
 }
 
 int pm_depth(page_manager_t *pm)
 {
-    if (!pm || !pm->stack)
+    if (!pm || !pm->stack) {
         return 0;
+    }
     page_t *tmp;
     int count;
     STACK_COUNT(pm->stack, tmp, count);
     return count;
 }
 
-bool pm_push(page_manager_t *pm, const char *name,
-             const page_stash_t *stash)
+bool pm_push(page_manager_t *pm, const char *name, const page_stash_t *stash)
 {
-    if (!pm || !name)
+    if (!pm || !name) {
         return false;
+    }
 
     page_t *page = pm_find_entry(pm, name);
     if (!page) {
@@ -223,16 +232,16 @@ bool pm_push(page_manager_t *pm, const char *name,
 
     STACK_PUSH(pm->stack, page);
 
-    LOG_I(TAG, "Page(%s) push >> (stash=%s)", name,
-          stash ? "yes" : "no");
+    LOG_I(TAG, "Page(%s) push >> (stash=%s)", name, stash ? "yes" : "no");
 
     return pm_switch_to(pm, prev, page, true, stash);
 }
 
 bool pm_pop(page_manager_t *pm)
 {
-    if (!pm || !pm->stack)
+    if (!pm || !pm->stack) {
         return false;
+    }
 
     if (pm->is_switch_req || pm->busy_count > 0) {
         LOG_W(TAG, "pop: switch busy, ignored");
@@ -249,8 +258,9 @@ bool pm_pop(page_manager_t *pm)
     STACK_POP(pm->stack, old);
 
     /* If using default auto-cache, don't cache the popped page */
-    if (!old->priv.disable_auto_cache)
+    if (!old->priv.disable_auto_cache) {
         old->priv.is_cached = false;
+    }
 
     page_t *cur = STACK_TOP(pm->stack);
 
@@ -260,11 +270,11 @@ bool pm_pop(page_manager_t *pm)
     return true;
 }
 
-bool pm_replace(page_manager_t *pm, const char *name,
-                const page_stash_t *stash)
+bool pm_replace(page_manager_t *pm, const char *name, const page_stash_t *stash)
 {
-    if (!pm || !name)
+    if (!pm || !name) {
         return false;
+    }
 
     page_t *page = pm_find_entry(pm, name);
     if (!page) {
@@ -294,16 +304,16 @@ bool pm_replace(page_manager_t *pm, const char *name,
 
     STACK_PUSH(pm->stack, page);
 
-    LOG_I(TAG, "Page(%s) replace (stash=%s)", name,
-          stash ? "yes" : "no");
+    LOG_I(TAG, "Page(%s) replace (stash=%s)", name, stash ? "yes" : "no");
 
     return pm_switch_to(pm, old, page, true, stash);
 }
 
 bool pm_back_home(page_manager_t *pm)
 {
-    if (!pm || !pm->stack)
+    if (!pm || !pm->stack) {
         return false;
+    }
 
     if (pm->is_switch_req || pm->busy_count > 0) {
         LOG_W(TAG, "back_home: switch busy, ignored");
@@ -322,19 +332,22 @@ bool pm_back_home(page_manager_t *pm)
 
         /* Run forced lifecycle (synchronous, no animation) */
         if (p->priv.state == PAGE_STATE_ACTIVITY) {
-            if (p->vtable.on_will_disappear)
+            if (p->vtable.on_will_disappear) {
                 p->vtable.on_will_disappear(p);
-            if (p->vtable.on_did_disappear)
+            }
+            if (p->vtable.on_did_disappear) {
                 p->vtable.on_did_disappear(p);
+            }
         }
 
-        if (p->vtable.on_unload)
+        if (p->vtable.on_unload) {
             p->vtable.on_unload(p);
+        }
 
         /* Free stash memory if present */
         if (p->priv.stash.ptr) {
             free(p->priv.stash.ptr);
-            p->priv.stash.ptr = NULL;
+            p->priv.stash.ptr  = NULL;
             p->priv.stash.size = 0;
         }
 
@@ -343,8 +356,9 @@ bool pm_back_home(page_manager_t *pm)
             p->root = NULL;
         }
         p->priv.is_cached = false;
-        if (p->vtable.on_did_unload)
+        if (p->vtable.on_did_unload) {
             p->vtable.on_did_unload(p);
+        }
         p->priv.state = PAGE_STATE_IDLE;
     }
 

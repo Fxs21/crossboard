@@ -9,8 +9,7 @@
  * Compile-time filtering via LOG_LEVEL:
  *   gcc -DLOG_LEVEL=LOG_LEVEL_WARN ...
  */
-#ifndef LOG_H
-#define LOG_H
+#pragma once
 
 #include <stdio.h>
 
@@ -55,5 +54,3 @@ extern "C" {
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* LOG_H */

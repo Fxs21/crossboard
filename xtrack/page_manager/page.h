@@ -20,8 +20,7 @@
  * Each page owns an LVGL root object (child of lv_scr_act()).
  * PageManager creates/destroys the root and drives state transitions.
  */
-#ifndef PAGE_H
-#define PAGE_H
+#pragma once
 
 #include <lvgl.h>
 #include <stdbool.h>
@@ -120,9 +119,9 @@ struct page_t {
     page_vtable_t vtable; /**< Lifecycle hooks */
 
     struct {
-        page_state_t state; /**< Current state machine state */
-        bool is_cached;     /**< Root kept alive when not visible */
-        bool force_cache;   /**< Always cache (overrides disable_auto_cache) */
+        page_state_t state;      /**< Current state machine state */
+        bool is_cached;          /**< Root kept alive when not visible */
+        bool force_cache;        /**< Always cache (overrides disable_auto_cache) */
         bool disable_auto_cache; /**< Opt out of auto-cache */
 
         page_stash_t stash; /**< Incoming parameter from pm_push */
@@ -172,8 +171,7 @@ void page_init(page_t *page, const char *name, page_vtable_t vtable);
  * @note   When set, this page ignores the PageManager's global animation.
  *         Call page_clear_custom_anim() to revert to global.
  */
-void page_set_custom_anim(page_t *page, load_anim_t type, uint16_t time,
-                          lv_anim_path_cb_t path);
+void page_set_custom_anim(page_t *page, load_anim_t type, uint16_t time, lv_anim_path_cb_t path);
 
 /**
  * @brief  Clear per-page animation override, revert to PM global
@@ -216,5 +214,3 @@ bool page_stash_pop(page_t *page, void *ptr, uint32_t size);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* PAGE_H */

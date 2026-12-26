@@ -7,5 +7,6 @@
 void resource_pool_init(void);
 
 const lv_img_dsc_t *resource_pool_get_image(const char *name);
+const lv_font_t *resource_pool_get_font(const char *name);
 
 #endif /* RESOURCE_POOL_H */

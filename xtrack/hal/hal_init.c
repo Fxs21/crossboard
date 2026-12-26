@@ -1,6 +1,6 @@
 /**
  * @file hal_init.c
- * @brief HAL modules — unified initialisation entry point
+ * @brief HAL modules -- unified initialisation entry point
  *
  * hal_init() is the single place where all hardware abstraction
  * modules are initialised.  On the SDL simulator most modules

@@ -1,6 +1,6 @@
 /**
  * @file  utils/vector.c
- * @brief Simple dynamic pointer array — implementation
+ * @brief Simple dynamic pointer array -- implementation
  */
 #include "vector.h"
 #include <stdlib.h>
@@ -16,11 +16,11 @@ void vector_init(vector_t *v)
 int vector_push(vector_t *v, void *item)
 {
     if (v->count >= v->capacity) {
-        int new_cap = v->capacity ? v->capacity * 2 : 4;
-        void **new_items =
-            (void **)realloc(v->items, (size_t)new_cap * sizeof(void *));
-        if (!new_items)
+        int new_cap      = v->capacity ? v->capacity * 2 : 4;
+        void **new_items = (void **)realloc(v->items, (size_t)new_cap * sizeof(void *));
+        if (!new_items) {
             return -1;
+        }
         v->items    = new_items;
         v->capacity = new_cap;
     }
@@ -32,13 +32,14 @@ int vector_push(vector_t *v, void *item)
 void vector_remove(vector_t *v, void *item)
 {
     for (int i = 0; i < v->count; i++) {
-        if (v->items[i] != item)
+        if (v->items[i] != item) {
             continue;
+        }
 
         int tail = v->count - i - 1;
-        if (tail > 0)
-            memmove(&v->items[i], &v->items[i + 1],
-                    (size_t)tail * sizeof(void *));
+        if (tail > 0) {
+            memmove(&v->items[i], &v->items[i + 1], (size_t)tail * sizeof(void *));
+        }
         v->count--;
         return;
     }
@@ -46,9 +47,11 @@ void vector_remove(vector_t *v, void *item)
 
 bool vector_contains(vector_t *v, void *item)
 {
-    for (int i = 0; i < v->count; i++)
-        if (v->items[i] == item)
+    for (int i = 0; i < v->count; i++) {
+        if (v->items[i] == item) {
             return true;
+        }
+    }
     return false;
 }
 

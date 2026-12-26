@@ -1,6 +1,6 @@
 /**
  * @file startup_page.c
- * @brief Startup page — Presenter (bridges View and Model)
+ * @brief Startup page -- Presenter (bridges View and Model)
  *
  * Lifecycle (X-Track pattern):
  *   on_load          -> View.Create + Model.Init + 2s one-shot timer
@@ -11,17 +11,20 @@
  *   on_unload        -> timer auto-deleted, View.Delete, Model.Deinit
  */
 #include "startup_page.h"
+
+#include <stddef.h>
+
 #include "app.h"
 #include "log.h"
-#include <stdlib.h>
 
 #define TAG "startup"
 
 static void on_timer_cb(lv_timer_t *timer)
 {
     page_t *page = (page_t *)lv_timer_get_user_data(timer);
-    if (!page || !page->manager)
+    if (!page || !page->manager) {
         return;
+    }
 
     LOG_I(TAG, "Startup timer fired, replacing with Dialplate");
     pm_replace(page->manager, "Dialplate", NULL);
@@ -45,15 +48,16 @@ static void on_will_appear(page_t *page)
     page_startup_t *p = (page_startup_t *)page;
 
     /* Start the entry animation timeline */
-    if (p->view.anim_timeline)
+    if (p->view.anim_timeline) {
         lv_anim_timeline_start(p->view.anim_timeline);
+    }
 }
 
 static void on_did_appear(page_t *page)
 {
     /* Fade out root after 1.5s delay, taking 500ms.
      * This runs in parallel with the 2s one-shot timer.
-     * Whichever finishes first is fine — Replace() handles it. */
+     * Whichever finishes first is fine -- Replace() handles it. */
     lv_obj_fade_out(page->root, 500, 1500);
 }
 
@@ -74,11 +78,11 @@ static void on_unload(page_t *page)
 }
 
 static const page_vtable_t startup_vtable = {
-    .on_load        = on_load,
-    .on_will_appear = on_will_appear,
-    .on_did_appear  = on_did_appear,
+    .on_load          = on_load,
+    .on_will_appear   = on_will_appear,
+    .on_did_appear    = on_did_appear,
     .on_did_disappear = on_did_disappear,
-    .on_unload      = on_unload,
+    .on_unload        = on_unload,
 };
 
 void page_startup_init(page_startup_t *p, data_center_t *dc)

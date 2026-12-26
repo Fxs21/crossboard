@@ -1,6 +1,6 @@
 /**
  * @file dp_clock.c
- * @brief DataProc node — Clock
+ * @brief DataProc node -- Clock
  *
  * Periodically reads HAL system clock and publishes the time
  * to all subscribers via Commit + Publish.
@@ -12,7 +12,7 @@
 
 #define TAG "dp_clock"
 
-/* Timer interval (ms) — publish once per second */
+/* Timer interval (ms) -- publish once per second */
 #define CLOCK_PUBLISH_PERIOD_MS 1000
 
 static int on_clock_event(account_t *account, account_event_param_t *param)
@@ -37,8 +37,9 @@ static int on_clock_event(account_t *account, account_event_param_t *param)
     }
 
     case ACCOUNT_EVENT_SUB_PULL: {
-        if (param->size != sizeof(hal_clock_info_t))
+        if (param->size != sizeof(hal_clock_info_t)) {
             return ACCOUNT_ERR_SIZE;
+        }
         hal_clock_get_info((hal_clock_info_t *)param->data);
         return ACCOUNT_OK;
     }

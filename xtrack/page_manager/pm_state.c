@@ -28,14 +28,16 @@ static void exec_load(page_t *page)
     lv_obj_clear_flag(page->root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_user_data(page->root, page);
 
-    if (page->manager->root_default_style)
-        lv_obj_add_style(page->root, page->manager->root_default_style,
-                         LV_PART_MAIN);
+    if (page->manager->root_default_style) {
+        lv_obj_add_style(page->root, page->manager->root_default_style, LV_PART_MAIN);
+    }
 
-    if (page->vtable.on_load)
+    if (page->vtable.on_load) {
         page->vtable.on_load(page);
-    if (page->vtable.on_did_load)
+    }
+    if (page->vtable.on_did_load) {
         page->vtable.on_did_load(page);
+    }
 
     /* Cache decision: force_cache > disable_auto_cache > auto-cache */
     if (page->priv.force_cache) {
@@ -54,8 +56,9 @@ static void exec_will_appear(page_t *page)
 {
     LOG_I(TAG, "Page(%s) will appear", page->name);
 
-    if (page->vtable.on_will_appear)
+    if (page->vtable.on_will_appear) {
         page->vtable.on_will_appear(page);
+    }
 
     /* Show root */
     lv_obj_clear_flag(page->root, LV_OBJ_FLAG_HIDDEN);
@@ -67,8 +70,9 @@ static void exec_did_appear(page_t *page)
 {
     LOG_I(TAG, "Page(%s) did appear", page->name);
 
-    if (page->vtable.on_did_appear)
+    if (page->vtable.on_did_appear) {
         page->vtable.on_did_appear(page);
+    }
 
     page->priv.state = PAGE_STATE_ACTIVITY;
 }
@@ -85,8 +89,9 @@ static void exec_will_disappear(page_t *page)
 {
     LOG_I(TAG, "Page(%s) will disappear", page->name);
 
-    if (page->vtable.on_will_disappear)
+    if (page->vtable.on_will_disappear) {
         page->vtable.on_will_disappear(page);
+    }
 
     pm_anim_start(page);
 }
@@ -95,8 +100,9 @@ static void exec_did_disappear(page_t *page)
 {
     LOG_I(TAG, "Page(%s) did disappear", page->name);
 
-    if (page->vtable.on_did_disappear)
+    if (page->vtable.on_did_disappear) {
         page->vtable.on_did_disappear(page);
+    }
 
     /* Hide the root */
     lv_obj_add_flag(page->root, LV_OBJ_FLAG_HIDDEN);
@@ -114,8 +120,9 @@ static void exec_unload(page_t *page)
 {
     LOG_I(TAG, "Page(%s) unload", page->name);
 
-    if (page->vtable.on_unload)
+    if (page->vtable.on_unload) {
         page->vtable.on_unload(page);
+    }
 
     /* Free stash memory if present */
     if (page->priv.stash.ptr) {
@@ -131,19 +138,22 @@ static void exec_unload(page_t *page)
 
     page->priv.is_cached = false;
 
-    if (page->vtable.on_did_unload)
+    if (page->vtable.on_did_unload) {
         page->vtable.on_did_unload(page);
+    }
 
     page->priv.state = PAGE_STATE_IDLE;
 }
 
 void pm_state_update(page_manager_t *pm, page_t *page)
 {
-    if (!pm || !page)
+    if (!pm || !page) {
         return;
+    }
 
-    if (page->priv.anim.is_busy)
+    if (page->priv.anim.is_busy) {
         return;
+    }
 
     switch (page->priv.state) {
     case PAGE_STATE_IDLE:

@@ -21,6 +21,7 @@ set(SIM_SRCS
     hal/hal_clock.c
     hal/hal_gps.c
     hal/hal_power.c
+    hal/hal_display.c
     hal/hal_sdl.c
 )
 
@@ -31,5 +32,7 @@ target_include_directories(lvgl-sim PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/hal
 )
+
+target_compile_definitions(lvgl-sim PRIVATE LV_CONF_INCLUDE_SIMPLE LV_KCONFIG_IGNORE LV_LVGL_H_INCLUDE_SIMPLE)
 
 target_link_libraries(lvgl-sim PRIVATE lvgl SDL2 m)

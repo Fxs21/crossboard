@@ -50,18 +50,18 @@ static drag_axis_t pm_get_drag_axis(load_anim_t type)
 static lv_coord_t drag_get_pos(page_t *page)
 {
     load_anim_t atype = page_anim_type(page);
-    return (pm_get_drag_axis(atype) == DRAG_HOR)
-               ? lv_obj_get_x(page->root)
-               : lv_obj_get_y(page->root);
+    return (pm_get_drag_axis(atype) == DRAG_HOR) ? lv_obj_get_x(page->root)
+                                                 : lv_obj_get_y(page->root);
 }
 
 static void drag_set_pos(page_t *page, lv_coord_t v)
 {
     load_anim_t atype = page_anim_type(page);
-    if (pm_get_drag_axis(atype) == DRAG_HOR)
+    if (pm_get_drag_axis(atype) == DRAG_HOR) {
         lv_obj_set_x(page->root, v);
-    else
+    } else {
         lv_obj_set_y(page->root, v);
+    }
 }
 
 /* Wrapper for drag snap-back animations.  Distinct function pointer prevents
@@ -96,8 +96,8 @@ static void on_root_drag_anim_finish(lv_anim_t *a)
 
 /* Compute drag bounds from the page's effective animation type.
    Returns true if drag is supported for this axis. */
-static bool compute_drag_bounds(page_t *page, int32_t *out_min,
-                                int32_t *out_max, int32_t *out_exit_off)
+static bool compute_drag_bounds(page_t *page, int32_t *out_min, int32_t *out_max,
+                                int32_t *out_exit_off)
 {
     lv_display_t *disp = lv_display_get_default();
 
@@ -161,8 +161,9 @@ static void on_root_drag_event(lv_event_t *e)
     page_t *page         = (page_t *)lv_event_get_user_data(e);
     page_manager_t *pm   = page->manager;
 
-    if (pm == NULL || !page->priv.drag.is_enabled)
+    if (pm == NULL || !page->priv.drag.is_enabled) {
         return;
+    }
 
     /* If the user was actually dragging (not a tap), consume the
      * following CLICKED event so it doesn't reach the page's own
@@ -176,13 +177,14 @@ static void on_root_drag_event(lv_event_t *e)
     }
 
     /* Only handle user gesture events */
-    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING &&
-        code != LV_EVENT_RELEASED)
+    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED) {
         return;
+    }
 
     int32_t min_pos, max_pos, exit_offset;
-    if (!compute_drag_bounds(page, &min_pos, &max_pos, &exit_offset))
+    if (!compute_drag_bounds(page, &min_pos, &max_pos, &exit_offset)) {
         return;
+    }
 
     drag_axis_t axis = pm_get_drag_axis(page_anim_type(page));
 
@@ -199,8 +201,9 @@ static void on_root_drag_event(lv_event_t *e)
          * (Returns 0 when no drag animation existed, e.g. PM is running.) */
         if (lv_anim_del(root, drag_anim_set_pos) > 0) {
             page->priv.anim.is_busy = false;
-            if (pm->busy_count > 0)
+            if (pm->busy_count > 0) {
                 pm->busy_count--;
+            }
         }
 
         /* Reveal the page underneath while dragging */
@@ -211,20 +214,21 @@ static void on_root_drag_event(lv_event_t *e)
             }
         }
     } else if (code == LV_EVENT_PRESSING) {
-        if (exit_offset == 0)
+        if (exit_offset == 0) {
             return;
+        }
 
         lv_point_t current_pos;
         lv_indev_get_point(lv_indev_get_act(), &current_pos);
-        lv_coord_t offset = (axis == DRAG_HOR)
-                                ? (current_pos.x - page->priv.drag.press_pos.x)
-                                : (current_pos.y - page->priv.drag.press_pos.y);
-        lv_coord_t target = page->priv.drag.page_pos + offset;
+        lv_coord_t offset  = (axis == DRAG_HOR) ? (current_pos.x - page->priv.drag.press_pos.x)
+                                                : (current_pos.y - page->priv.drag.press_pos.y);
+        lv_coord_t target  = page->priv.drag.page_pos + offset;
         lv_coord_t clamped = LV_CLAMP(min_pos, target, max_pos);
         drag_set_pos(page, clamped);
     } else if (code == LV_EVENT_RELEASED) {
-        if (exit_offset == 0)
+        if (exit_offset == 0) {
             return;
+        }
 
         lv_coord_t start_pos = drag_get_pos(page);
 
@@ -245,20 +249,20 @@ static void on_root_drag_event(lv_event_t *e)
         while (v != 0) {
             predict += v;
             v = v * (100 - PM_DRAG_THROW) / 100;
-            if (abs(predict) >= exit_offset)
+            if (abs(predict) >= exit_offset) {
                 break;
+            }
         }
 
         lv_coord_t predicted_end = start_pos + predict;
 
         /* If predicted end exceeds 50% of the exit distance,
          * and there is a page underneath to pop to, trigger pop. */
-        if (abs(predicted_end) > (exit_offset / 2) &&
-            pm->stack != NULL && pm->stack->next != NULL) {
-            LOG_I(TAG, "Page(%s) drag-pop triggered (pos=%d, pred=%d, thresh=%d)",
-                  page->name, (int)start_pos, (int)predicted_end,
-                  (int)(exit_offset / 2));
-            page->priv.drag.exit_pos = start_pos;
+        if (abs(predicted_end) > (exit_offset / 2) && pm->stack != NULL &&
+            pm->stack->next != NULL) {
+            LOG_I(TAG, "Page(%s) drag-pop triggered (pos=%d, pred=%d, thresh=%d)", page->name,
+                  (int)start_pos, (int)predicted_end, (int)(exit_offset / 2));
+            page->priv.drag.exit_pos   = start_pos;
             page->priv.drag.is_enabled = false; /* stop drag; PM animation takes over */
             pm_pop(pm);
             return;
@@ -275,8 +279,9 @@ static void on_root_drag_event(lv_event_t *e)
         lv_anim_set_values(&a, start_pos, 0);
 
         uint16_t snap_time = page_anim_time(page);
-        if (exit_offset > 0)
+        if (exit_offset > 0) {
             snap_time = (uint16_t)((int64_t)snap_time * start_pos / exit_offset);
+        }
         lv_anim_set_time(&a, snap_time);
 
         lv_anim_set_path_cb(&a, page_anim_path(page));
@@ -288,8 +293,9 @@ static void on_root_drag_event(lv_event_t *e)
 
 void pm_root_enable_drag(page_manager_t *pm, page_t *page)
 {
-    if (!pm || !page || !page->root)
+    if (!pm || !page || !page->root) {
         return;
+    }
 
     page->priv.drag.is_enabled = true;
     lv_obj_add_event_cb(page->root, on_root_drag_event, LV_EVENT_ALL, page);

@@ -1,6 +1,6 @@
 /**
  * @file dp_gps.c
- * @brief DataProc node — GPS (simulated)
+ * @brief DataProc node -- GPS (simulated)
  *
  * Generates fake GPS data simulating a moving vehicle/person.
  * Position oscillates around Beijing (39.9N, 116.4E) with
@@ -30,7 +30,7 @@ static int on_gps_event(account_t *account, account_event_param_t *param)
 
         /* Oscillate lat/lng to simulate slow circular movement.
          * Period ~60 seconds, radius ~0.002 deg (~200m). */
-        float angle = (float)tick * 2.0f * PI / 60.0f;
+        float angle   = (float)tick * 2.0f * PI / 60.0f;
         gps.latitude  = 39.9 + 0.002 * sinf(angle);
         gps.longitude = 116.4 + 0.002 * cosf(angle);
 
@@ -65,8 +65,9 @@ static int on_gps_event(account_t *account, account_event_param_t *param)
     }
 
     case ACCOUNT_EVENT_SUB_PULL: {
-        if (param->size != sizeof(hal_gps_info_t))
+        if (param->size != sizeof(hal_gps_info_t)) {
             return ACCOUNT_ERR_SIZE;
+        }
         memcpy(param->data, &s_last_gps, sizeof(s_last_gps));
         return ACCOUNT_OK;
     }

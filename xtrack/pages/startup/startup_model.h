@@ -1,9 +1,8 @@
 /**
  * @file  startup_model.h
- * @brief Startup Model — data layer (Account + StatusBar control)
+ * @brief Startup Model -- data layer (Account + StatusBar control)
  */
-#ifndef STARTUP_MODEL_H
-#define STARTUP_MODEL_H
+#pragma once
 
 #include "data_center/data_center.h"
 #include "pages/status_bar/status_bar.h"
@@ -20,5 +19,3 @@ void startup_model_deinit(startup_model_t *m);
 
 /** Show the StatusBar overlay via Account Notify */
 void startup_model_show_status_bar(startup_model_t *m);
-
-#endif /* STARTUP_MODEL_H */

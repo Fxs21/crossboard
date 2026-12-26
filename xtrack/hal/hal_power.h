@@ -2,8 +2,7 @@
  * @file  hal_power.h
  * @brief HAL abstraction for power/battery module
  */
-#ifndef HAL_POWER_H
-#define HAL_POWER_H
+#pragma once
 
 #include <stdint.h>
 
@@ -16,8 +15,8 @@ extern "C" {
  */
 typedef struct {
     uint16_t voltage;    /**< Battery voltage (mV) */
-    uint8_t  percentage; /**< Charge percentage (0-100) */
-    uint8_t  is_charging; /**< Non-zero if charging */
+    uint8_t percentage;  /**< Charge percentage (0-100) */
+    uint8_t is_charging; /**< Non-zero if charging */
 } hal_power_info_t;
 
 /**
@@ -29,5 +28,3 @@ void hal_power_get_info(hal_power_info_t *out_info);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* HAL_POWER_H */

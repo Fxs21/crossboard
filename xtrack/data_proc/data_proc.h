@@ -1,13 +1,12 @@
 /**
  * @file  data_proc.h
- * @brief DataProc layer — initialise all middleware nodes
+ * @brief DataProc layer -- initialise all middleware nodes
  *
  * Each DataProc node is an Account registered on the global DataCenter.
  * data_proc_init() creates and initialises all nodes from the
  * registration table (dp_list.inc).
  */
-#ifndef DATA_PROC_H
-#define DATA_PROC_H
+#pragma once
 
 #include "data_center/data_center.h"
 
@@ -18,5 +17,3 @@
  *         then calls each node's init function.
  */
 void data_proc_init(data_center_t *dc);
-
-#endif /* DATA_PROC_H */

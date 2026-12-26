@@ -3,11 +3,10 @@
  * @brief Simple dynamic pointer array (C vector)
  *
  * Stores void* items with automatic reallocation.
- * No duplication checks — the caller is responsible for
+ * No duplication checks -- the caller is responsible for
  * checking vector_contains() before vector_push() if needed.
  */
-#ifndef VECTOR_H
-#define VECTOR_H
+#pragma once
 
 #include <stddef.h>
 #include <stdbool.h>
@@ -27,7 +26,7 @@ typedef struct {
  * @param  v: Pointer to a vector_t (must not be NULL)
  * @note   items = NULL, count = 0, capacity = 0.
  *         Calling vector_free() or vector_push() on an
- *         uninitialized vector is undefined — always call
+ *         uninitialized vector is undefined -- always call
  *         vector_init() first.
  */
 void vector_init(vector_t *v);
@@ -71,5 +70,3 @@ void vector_free(vector_t *v);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* VECTOR_H */

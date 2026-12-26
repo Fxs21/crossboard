@@ -1,13 +1,17 @@
 #include "resource_pool.h"
-#include "images.h"
+
 #include <string.h>
+
+#include "font/fonts.h"
+#include "images.h"
 
 typedef struct {
     const char *name;
     const void *ptr;
 } resource_entry_t;
 
-#define IMG_ENTRY(name) {#name, &name}
+#define IMG_ENTRY(name)     {#name, &name}
+#define FONT_ENTRY(name)    {#name, &font_##name}
 
 static const resource_entry_t s_images[] = {
     IMG_ENTRY(alarm),
@@ -36,24 +40,42 @@ static const resource_entry_t s_images[] = {
     {NULL, NULL},
 };
 
+static const resource_entry_t s_fonts[] = {
+    FONT_ENTRY(bahnschrift_13),
+    FONT_ENTRY(bahnschrift_17),
+    FONT_ENTRY(bahnschrift_32),
+    FONT_ENTRY(bahnschrift_65),
+    FONT_ENTRY(agencyb_36),
+    {NULL, NULL},
+};
+
 static const resource_entry_t *find_entry(const resource_entry_t *table,
                                           const char *name)
 {
-    for (int i = 0; table[i].name != NULL; i++)
-    {
-        if (strcmp(name, table[i].name) == 0)
+    if (name == NULL) {
+        return NULL;
+    }
+    for (int i = 0; table[i].name != NULL; i++) {
+        if (strcmp(name, table[i].name) == 0) {
             return &table[i];
+        }
     }
     return NULL;
 }
 
 void resource_pool_init(void)
 {
-    /* Nothing needed at init — table is compiled-in */
+    // The tables are compile-time constants, so there is nothing to load.
 }
 
 const lv_img_dsc_t *resource_pool_get_image(const char *name)
 {
-    const resource_entry_t *e = find_entry(s_images, name);
-    return e ? (const lv_img_dsc_t *)e->ptr : NULL;
+    const resource_entry_t *entry = find_entry(s_images, name);
+    return entry != NULL ? (const lv_img_dsc_t *)entry->ptr : NULL;
+}
+
+const lv_font_t *resource_pool_get_font(const char *name)
+{
+    const resource_entry_t *entry = find_entry(s_fonts, name);
+    return entry != NULL ? (const lv_font_t *)entry->ptr : NULL;
 }

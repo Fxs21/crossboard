@@ -19,13 +19,13 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/page_manager/` | App | 页面栈, 状态机, 动画, 拖动返回 (对应上游 X-TRACK 的 PageManager) |
 | `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
-| `xtrack/data_proc/` | App | 中间层节点: clock / gps / power, 把 HAL 数据推给 DataCenter |
-| `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) |
-| `xtrack/utils/` | App | `log.h`, `ds/` (vector, dbl_buf) |
-| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_power.h` 接口声明 + `hal_init.c` 统一入口 |
+| `xtrack/data_proc/` | App | 中间层节点: clock / gps / power / sport_status, 把 HAL 数据推给 DataCenter |
+| `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
+| `xtrack/utils/` | App | `log.h`, `time_format.*`, `ds/` (vector, dbl_buf) |
+| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_power.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
-| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal/hal_clock.c`, `hal_gps.c`, `hal_power.c` (模拟数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
+| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_power.c`, `hal_display.c` (模拟数据与显示几何), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `main/` | 板侧后端 | 应用入口;板侧 HAL 和 UI 接线 |
 
 ## 3. 平台边界
@@ -41,9 +41,14 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 |---|---|---|
 | LVGL 来源 | `sim/third_party/lvgl` (submodule) | IDF 组件管理器拉的 `lvgl/lvgl` |
 | LVGL 配置 | `sim/lv_conf.h` | `sdkconfig` (Kconfig) |
-| 字体开关 | `lv_conf.h` 的 `LV_FONT_MONTSERRAT_*` | `sdkconfig.defaults` (已开 App 用到的 14/16/32/48) |
+| 字体开关 | `lv_conf.h` 的 `LV_FONT_MONTSERRAT_*`;App 私有字库随源码编译 | `sdkconfig.defaults` (已开 LVGL 默认字体 14/16/32/48;App 私有字库随源码编译) |
+| 显示尺寸 | `SIM_WIDTH` / `SIM_HEIGHT` / `SIM_ROUND` (默认 466x466 圆屏) | `bsp_display_get_desc()` 的板级宽高 |
 
 所以"PC 上能编, 板子上编不过"的第一嫌疑永远是字体/功能开关不同源;App 用到的 LVGL 功能两边都要开.
+
+### 显示几何
+
+App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`, `is_round` 和圆屏内接正方形的 `safe_width` / `safe_height`. PC 端由 `sim/hal/hal_display.c` 从环境变量算出,板侧由板级 HAL 按面板返回. 圆屏页面把内容放在 `safe_width x safe_height` 安全区内,不依赖面板把无效区压黑.
 
 ### LVGL 版本纪律
 

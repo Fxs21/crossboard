@@ -23,12 +23,12 @@
 ```c
 // 正确
 int *func(char *str, void *data);
-int  a, *b;       /* 声明多个变量时例外 */
+int a, *b;        /* 声明多个变量时例外 */
 char *ptr;
 
 // 错误
-int*   func(char* str, void* data);
-char*  ptr;
+int* func(char* str, void* data);
+char* ptr;
 ```
 
 例外: 在同一行声明多个变量且部分是指针时, 按需调整 (`int a, *b`).
@@ -39,18 +39,18 @@ char*  ptr;
 
 ```c
 // 正确
-int pingpong_buffer_get_read_buf(pingpong_buffer_t * ppbuf, void ** out_read_buf);
+int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **out_read_buf);
 
 // 错误
-int pingpong_buffer_get_read_buf(pingpong_buffer_t * ppbuf, void ** p_read_buf);
-int pingpong_buffer_get_read_buf(pingpong_buffer_t * ppbuf, void ** read_buf);
+int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **p_read_buf);
+int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **read_buf);
 ```
 
 例外: 局部变量名不需要前缀, 用简洁的描述性名称即可.
 
 ```c
 // 局部变量, 正确
-void * wbuf;
+void *wbuf;
 pingpong_buffer_get_write_buf(&self->pp, &wbuf);
 ```
 
@@ -66,7 +66,7 @@ pingpong_buffer_get_write_buf(&self->pp, &wbuf);
   * @param  buf1:  Pointer to the second buffer
   * @retval None
   */
-void pingpong_buffer_init(pingpong_buffer_t * ppbuf, void * buf0, void * buf1);
+void pingpong_buffer_init(pingpong_buffer_t *ppbuf, void *buf0, void *buf1);
 ```
 
 格式要求:
@@ -78,7 +78,7 @@ void pingpong_buffer_init(pingpong_buffer_t * ppbuf, void * buf0, void * buf1);
 
 ## 字符编码
 
-代码文件中只使用 ASCII 字符.
+代码文件中只使用 ASCII 字符; BSP 驱动源码同样按此执行.
 
 ```c
 // 正确
@@ -104,19 +104,29 @@ void pingpong_buffer_init(pingpong_buffer_t * ppbuf, void * buf0, void * buf1);
 
 - 一个模块一个 `.h` + 一个 `.c`
 - 结构体定义和 API 声明放在 `.h`, 实现放在 `.c`
-- **每个 struct 类型必须附带 `typedef`**, 且 `struct` 标签名与 `typedef` 名一致 (不加 `_s` 后缀)
+- **每个 struct 类型必须附带 `typedef`**, 且 `struct` 标签名与 `typedef` 名一致 (不加 `_s` 后缀); 单独引用的公开结构体使用 `typedef struct xxx_t xxx_t;` + `struct xxx_t { ... };` 前向声明形式,只有内嵌私有结构体允许匿名 typedef
 
 ```c
-// 正确 — struct 标签与 typedef 同名
+// 正确 -- struct 标签与 typedef 同名
 typedef struct dc_t dc_t;          // 前向声明 (解决循环依赖)
 struct dc_t { int count; };        // 完整定义
 
-// 错误 — _s 后缀多余
+// 错误 -- _s 后缀多余
 typedef struct dc_data_s dc_data_t;
 struct dc_data_s { int count; };
 ```
 
 struct 的 `typedef` 在 `.h` 中紧跟在 include 之后, API 声明之前. 如果存在循环依赖 (如 `account_t` 和 `dc_t` 互相引用), 前向声明 + typedef 放在前置类型定义之前.
+
+## 格式化
+
+统一使用仓库根目录的 `.clang-format` (LLVM 基础, 4 空格缩进, Linux 花括号, 100 列, 连续赋值/宏对齐, `InsertBraces: true`). 提交前对改动的源文件执行:
+
+```sh
+clang-format -i <file>
+```
+
+只改用手写源文件 (`xtrack/` 和 `sim/` 的非生成物);`resource/image` 和 `resource/font` 是生成物, 不格式化.
 
 ## 内存模型
 
@@ -131,13 +141,10 @@ static account_t g_pool[MAX_ACCOUNTS];
 
 ## 守卫
 
-头文件守卫使用全大写文件名 + `_H`:
+头文件统一使用 `#pragma once`,与 BSP 头文件保持一致:
 
 ```c
-#ifndef DATA_CENTER_H
-#define DATA_CENTER_H
-...
-#endif /* DATA_CENTER_H */
+#pragma once
 ```
 
 ## 语言特性

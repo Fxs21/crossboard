@@ -17,8 +17,7 @@
  * inside the callback if they need it afterwards.  There is no double buffer and
  * no read/write bookkeeping: reading never consumes anything.
  */
-#ifndef ACCOUNT_H
-#define ACCOUNT_H
+#pragma once
 
 #include <stdint.h>
 #include <stddef.h>
@@ -47,8 +46,8 @@ typedef struct {
     account_event_t event; /**< Event type code */
     account_t *tran;       /**< Sender / who initiated the action */
     account_t *recv;       /**< Receiver / who gets the event */
-    void *data;    /**< Pointer to data (const for PUB/NOTIFY, mutable for PULL) */
-    uint32_t size; /**< Data size in bytes */
+    void *data;            /**< Pointer to data (const for PUB/NOTIFY, mutable for PULL) */
+    uint32_t size;         /**< Data size in bytes */
 } account_event_param_t;
 
 typedef enum {
@@ -63,8 +62,7 @@ typedef enum {
     ACCOUNT_ERR_PARAM       = -8  /**< Invalid parameter (NULL pointer, etc.) */
 } account_err_t;
 
-typedef account_err_t (*account_cb_t)(account_t *account,
-                                      account_event_param_t *param);
+typedef account_err_t (*account_cb_t)(account_t *account, account_event_param_t *param);
 
 struct account_t {
     const char *id;             /**< Unique account id string */
@@ -75,11 +73,11 @@ struct account_t {
     vector_t subscribers; /**< Followers (dynamic array) */
 
     struct {
-        void *value_buf;          /**< Latest committed value (NULL = none) */
-        uint32_t value_size;      /**< Size of value_buf in bytes (0 = unallocated) */
-        bool has_value;           /**< Set once a value has been committed */
-        lv_timer_t *timer;        /**< lv_timer handle (NULL = not created) */
-        account_cb_t callback;    /**< Event handler (NULL = ignore all events) */
+        void *value_buf;       /**< Latest committed value (NULL = none) */
+        uint32_t value_size;   /**< Size of value_buf in bytes (0 = unallocated) */
+        bool has_value;        /**< Set once a value has been committed */
+        lv_timer_t *timer;     /**< lv_timer handle (NULL = not created) */
+        account_cb_t callback; /**< Event handler (NULL = ignore all events) */
     } priv;
 };
 
@@ -95,8 +93,8 @@ struct account_t {
  *         Callback must still be set separately via account->priv.callback
  *         or account_set_callback().
  */
-account_t *account_create(data_center_t *data_center, const char *id,
-                          uint32_t buf_size, void *user_data);
+account_t *account_create(data_center_t *data_center, const char *id, uint32_t buf_size,
+                          void *user_data);
 
 /**
  * @brief  Destroy an account (destructor equivalent)
@@ -172,8 +170,7 @@ account_err_t account_publish(account_t *self);
  *         otherwise reads the publisher's stored value directly. Reading does not
  *         consume anything - pull always returns the current value.
  */
-account_err_t account_pull(account_t *self, const char *pub_id, void *data,
-                           uint32_t size);
+account_err_t account_pull(account_t *self, const char *pub_id, void *data, uint32_t size);
 
 /**
  * @brief  Notify a specific account by name (one-to-one)
@@ -187,8 +184,8 @@ account_err_t account_pull(account_t *self, const char *pub_id, void *data,
  *         ACCOUNT_FAIL if data_center lookup fails
  * @note   Sends ACCOUNT_EVENT_NOTIFY to the target account's callback.
  */
-account_err_t account_notify(account_t *self, const char *target_id,
-                             const void *data, uint32_t size);
+account_err_t account_notify(account_t *self, const char *target_id, const void *data,
+                             uint32_t size);
 
 /**
  * @brief  Set the event callback for this account
@@ -220,5 +217,3 @@ void account_set_timer_enable(account_t *account, int enable);
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* ACCOUNT_H */

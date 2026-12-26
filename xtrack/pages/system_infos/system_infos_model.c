@@ -1,66 +1,116 @@
-/**
- * @file system_infos_model.c
- * @brief SystemInfos Model — Account + Clock + GPS + Power data
- */
 #include "system_infos_model.h"
-#include "log.h"
+
 #include <string.h>
+
+#include "log.h"
 
 #define TAG "system_infos_model"
 
 static int on_model_event(account_t *account, account_event_param_t *param)
 {
-    system_infos_model_t *m = (system_infos_model_t *)account->user_data;
+    system_infos_model_t *model = account->user_data;
 
-    if (param->event != ACCOUNT_EVENT_PUB_PUBLISH)
+    if (param->event != ACCOUNT_EVENT_PUB_PUBLISH) {
         return ACCOUNT_ERR_UNSUPPORTED;
+    }
 
-    if (strcmp(param->tran->id, "Clock") == 0) {
-        if (param->size != sizeof(hal_clock_info_t))
+    const char *publisher = param->tran->id;
+    if (strcmp(publisher, "Clock") == 0) {
+        if (param->size != sizeof(model->clock_info)) {
             return ACCOUNT_ERR_SIZE;
-        memcpy(&m->clock_info, param->data, sizeof(hal_clock_info_t));
-    } else if (strcmp(param->tran->id, "GPS") == 0) {
-        if (param->size != sizeof(hal_gps_info_t))
+        }
+        memcpy(&model->clock_info, param->data, sizeof(model->clock_info));
+    } else if (strcmp(publisher, "GPS") == 0) {
+        if (param->size != sizeof(model->gps_info)) {
             return ACCOUNT_ERR_SIZE;
-        memcpy(&m->gps_info, param->data, sizeof(hal_gps_info_t));
-    } else if (strcmp(param->tran->id, "Power") == 0) {
-        if (param->size != sizeof(hal_power_info_t))
+        }
+        memcpy(&model->gps_info, param->data, sizeof(model->gps_info));
+    } else if (strcmp(publisher, "Power") == 0) {
+        if (param->size != sizeof(model->power_info)) {
             return ACCOUNT_ERR_SIZE;
-        memcpy(&m->power_info, param->data, sizeof(hal_power_info_t));
+        }
+        memcpy(&model->power_info, param->data, sizeof(model->power_info));
+    } else if (strcmp(publisher, "SportStatus") == 0) {
+        if (param->size != sizeof(model->sport_status)) {
+            return ACCOUNT_ERR_SIZE;
+        }
+        memcpy(&model->sport_status, param->data, sizeof(model->sport_status));
     } else {
         return ACCOUNT_ERR_UNSUPPORTED;
     }
 
-    if (m->event_cb)
-        m->event_cb(m, param);
-
     return ACCOUNT_OK;
 }
 
-void system_infos_model_init(system_infos_model_t *m, data_center_t *dc)
+void system_infos_model_init(system_infos_model_t *model, data_center_t *data_center)
 {
-    memset(m, 0, sizeof(*m));
+    memset(model, 0, sizeof(*model));
 
-    m->account = account_create(dc, "SystemInfos", 0, m);
-    if (!m->account) {
+    model->account = account_create(data_center, "SystemInfos", 0, model);
+    if (model->account == NULL) {
         LOG_E(TAG, "cannot create SystemInfos account");
         return;
     }
 
-    if (!account_subscribe(m->account, "Clock"))
+    if (!account_subscribe(model->account, "Clock")) {
         LOG_W(TAG, "cannot subscribe to Clock");
-    if (!account_subscribe(m->account, "GPS"))
+    }
+    if (!account_subscribe(model->account, "GPS")) {
         LOG_W(TAG, "cannot subscribe to GPS");
-    if (!account_subscribe(m->account, "Power"))
+    }
+    if (!account_subscribe(model->account, "Power")) {
         LOG_W(TAG, "cannot subscribe to Power");
+    }
+    if (!account_subscribe(model->account, "SportStatus")) {
+        LOG_W(TAG, "cannot subscribe to SportStatus");
+    }
+    if (!account_subscribe(model->account, "StatusBar")) {
+        LOG_W(TAG, "cannot subscribe to StatusBar");
+    }
 
-    account_set_callback(m->account, on_model_event);
+    account_set_callback(model->account, on_model_event);
 }
 
-void system_infos_model_deinit(system_infos_model_t *m)
+void system_infos_model_deinit(system_infos_model_t *model)
 {
-    if (m->account) {
-        account_destroy(m->account);
-        m->account = NULL;
+    if (model->account != NULL) {
+        account_destroy(model->account);
+        model->account = NULL;
     }
+}
+
+int system_infos_model_pull(system_infos_model_t *model)
+{
+    if (model->account == NULL) {
+        return ACCOUNT_ERR_PARAM;
+    }
+
+    const struct {
+        const char *id;
+        void *data;
+        uint32_t size;
+    } pulls[] = {
+        {"Clock", &model->clock_info, sizeof(model->clock_info)},
+        {"GPS", &model->gps_info, sizeof(model->gps_info)},
+        {"Power", &model->power_info, sizeof(model->power_info)},
+        {"SportStatus", &model->sport_status, sizeof(model->sport_status)},
+    };
+
+    for (size_t i = 0; i < sizeof(pulls) / sizeof(pulls[0]); i++) {
+        account_pull(model->account, pulls[i].id, pulls[i].data, pulls[i].size);
+    }
+    return ACCOUNT_OK;
+}
+
+void system_infos_model_set_status_bar_style(system_infos_model_t *model, status_bar_style_t style)
+{
+    if (model->account == NULL) {
+        return;
+    }
+
+    status_bar_info_t info;
+    memset(&info, 0, sizeof(info));
+    info.cmd         = STATUS_BAR_CMD_SET_STYLE;
+    info.param.style = style;
+    account_notify(model->account, "StatusBar", &info, sizeof(info));
 }

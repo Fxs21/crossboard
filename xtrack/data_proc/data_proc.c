@@ -1,16 +1,18 @@
 /**
  * @file data_proc.c
- * @brief DataProc layer — register and initialise all nodes
+ * @brief DataProc layer -- register and initialise all nodes
  *
  * Uses the X-macro pattern: dp_list.inc is included multiple times
  * with different ENTRY definitions to generate forward declarations
  * and the registration table from a single source of truth.
  */
 #include "data_proc.h"
+
 #include "hal/hal_clock.h"
-#include "hal/hal_power.h"
 #include "hal/hal_gps.h"
+#include "hal/hal_power.h"
 #include "log.h"
+#include "sport_status.h"
 
 #define TAG "data_proc"
 
@@ -33,8 +35,7 @@ static const dp_node_def_t s_nodes[] = {
 void data_proc_init(data_center_t *dc)
 {
     for (size_t i = 0; i < sizeof(s_nodes) / sizeof(s_nodes[0]); i++) {
-        account_t *act = account_create(dc, s_nodes[i].name,
-                                        s_nodes[i].buf_size, NULL);
+        account_t *act = account_create(dc, s_nodes[i].name, s_nodes[i].buf_size, NULL);
         if (!act) {
             LOG_E(TAG, "Failed to create %s account", s_nodes[i].name);
             continue;
@@ -43,6 +44,5 @@ void data_proc_init(data_center_t *dc)
         LOG_I(TAG, "%s node initialised", s_nodes[i].name);
     }
 
-    LOG_I(TAG, "All DataProc nodes initialised (%zu total)",
-          sizeof(s_nodes) / sizeof(s_nodes[0]));
+    LOG_I(TAG, "All DataProc nodes initialised (%zu total)", sizeof(s_nodes) / sizeof(s_nodes[0]));
 }
