@@ -3,7 +3,7 @@
  * @brief HAL modules -- unified initialisation entry point
  *
  * hal_init() is the single place where all hardware abstraction
- * modules are initialised.  On the SDL simulator most modules
+ * modules are initialised. On the SDL simulator most modules
  * are no-ops; the call structure ensures nothing is forgotten
  * when porting to real hardware.
  *
@@ -13,13 +13,13 @@
  */
 #include "hal.h"
 #include "hal_clock.h"
-#include "hal_power.h"
 #include "hal_gps.h"
+#include "hal_power.h"
 
 void hal_init(void)
 {
     hal_clock_init();
+    hal_gps_init();
     /* Power uses system time, no special init needed */
-    /* GPS uses system time, no special init needed */
     /* Add new HAL modules here, in dependency order */
 }

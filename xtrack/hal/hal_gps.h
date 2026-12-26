@@ -24,6 +24,13 @@ typedef struct {
 } hal_gps_info_t;
 
 /**
+ * @brief  Initialize the HAL GPS module
+ * @note   Call before the first hal_gps_get_info(); the simulator uses this
+ *         point as the start of its replay time base.
+ */
+void hal_gps_init(void);
+
+/**
  * @brief  Get current GPS position data
  * @param  out_info: Output structure filled with current GPS data
  */

@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-void time_format_duration_ms(uint32_t elapsed_ms, char *out_text, size_t out_size);
+void time_format_duration_ms(uint64_t elapsed_ms, char *out_text, size_t out_size);
 
 #ifdef __cplusplus
 }

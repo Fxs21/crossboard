@@ -10,13 +10,14 @@
 - 显示对齐上游 X-Track:引入与上游同源的 `bahnschrift_13/17/32/65` 和 `agencyb_36` 字库;表盘,启动页,地图页和系统信息页的图标,字体,配色,数据格式和入场动画与上游一致;`SportStatus` 节点统一计算速度,平均速度,里程,时间和卡路里,表盘/地图/系统信息页共用同一份数据.
 - AuraS3 466x466 圆屏布局:表盘,系统信息,地图和状态栏按 `hal_display_info_t.safe_width/safe_height` 布局;系统信息页在安全区内滚动;模拟器启用圆屏遮罩,检查可见叶子对象的边界不超出圆形区域.
 - 模拟器验证通道:`sim/main.c` 支持 `SIM_SHOT=/path.ppm` + `SIM_SHOT_DELAY=<ms>` 导出一帧并打印圆屏内容检查结果,`SIM_FPS=1` 打印 LVGL 实际渲染帧间隔和渲染耗时,`SIM_PERF=1` 显示 LVGL 性能/内存监视器.
+- GPS 数据链和计算验证: `dp_gps.c` 只从 `hal_gps_get_info()` 取数;模拟器默认生成圆轨迹,`SIM_GPS_FILE=<csv 或 gpx>` 可回放固定数据;`sport_status_calc` 抽为纯计算. `tests/sport_status/run.sh` 跑主机单测,上游 TinyGPS++/`DP_SportStatus` 公式对账(逐字段一致)和 `SIM_REPLAY_OUT` 回放断言(含信号中断和 GPX).
 - App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 14/16/32/48,`sim/lv_conf.h` 对应开启);应用私有字库随源码编译,不依赖 LVGL Kconfig.
 
 ## 已知限制
 
 - 板侧未接入: `main/main.c` 还是空入口,板侧 HAL (clock / gps / power / display) 和 UI 接线都没有;真实 BSP display/touch/PMU/GNSS 未接入,目前只在 PC 模拟器上验证.
-- GPS 数据链断裂: `hal_gps_get_info()` 在 App 内没有调用者,`dp_gps.c` 自己造模拟轨迹;板侧接入前先定案 (候选: HAL 只搬 NMEA 字节, 解析放 App 层, PC 端喂罐头数据).
-- 模拟器当前数据: 表盘默认示例速度/里程来自 `dp_gps.c` 的模拟圆轨迹;真机数据需要板侧 HAL 和 GPS 解析.
+- 板侧 GPS 模块未接入: `hal_gps_get_info()` 已由 `dp_gps.c` 调用, 但板侧 HAL 实现还没有;真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
+- 计算对齐上游 X-Track: 球面距离公式(地球半径 6371009 m, 度数转弧度常量与上游 ArduinoAPI 相同), 时间/距离/卡路里累计顺序也一致. 体重固定 65 kg; `total` 与 `single` 在同一次运行中同步累加, 没有上游的掉电存储和复位.
 - 输入模型: PC 是鼠标拖动 + 滚轮 (滚轮映射成 encoder 做组内焦点导航), 板子是电容触摸, 没有编码器;拖动返回 (`pm_root_enable_drag()`) 目前没有任何页面启用, 阈值和轴向待实测定案 (轴向由全局动画方向推出, 当前是纵向).
 - 模拟器 `SIM_FPS` 的帧间隔包含静态界面空闲期:页面稳定后只有 1 秒时钟/状态更新时渲染帧率会自然降到约 1 fps,动画期间为 60 fps 上限;这不是丢帧.
 - `sim/main.c` 的圆形遮罩,截图和 FPS 通道是验证工具, 不是产品功能;板侧接入后保留用于回归.
@@ -24,6 +25,24 @@
 ## 下一步
 
 1. 板侧接入: `main/` 里用 BSP 打开 UI,调 `hal_init()` 和 `app_init()`,再进 `bsp_ui_process()` 循环;先 DoerS3 后 AuraS3.
-2. GPS HAL 缝定案并实现 (见已知限制).
+2. 板侧 GPS HAL 实现和 NMEA 数据链定案;接入后用 `SIM_GPS_FILE` 同一批 CSV/GPX 场景在真机复跑.
 3. 真机触摸验证和拖动返回阈值定案.
 4. 根据真机实测调整 LVGL 刷新周期和圆屏安全区参数.
+
+## 验证命令
+
+```sh
+# 主机单测 + 上游公式对账 + 回放断言 (无图形环境)
+tests/sport_status/run.sh
+
+# 只看公式对账
+tests/sport_status/build/calc_dump tests/sport_status/fixtures/updates.csv
+tests/sport_status/build/upstream_reference tests/sport_status/fixtures/updates.csv
+
+# 无窗口端到端回放, 输出 SportStatus 历史和表盘页标签
+SIM_GPS_FILE=tests/sport_status/fixtures/steady_5s.csv \
+SIM_REPLAY_OUT=/tmp/replay.csv SIM_REPLAY_UI_OUT=/tmp/labels.txt \
+SIM_REPLAY_MS=6000 ./sim/build/lvgl-sim
+```
+
+回放模式使用虚拟 LVGL 时钟,不打开 SDL 窗口;CSV 列格式见 `sim/hal/hal_gps.c` 文件头.

@@ -19,6 +19,7 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/data_proc/dp_gps.c"
     "${XTRACK_APP_DIR}/data_proc/dp_power.c"
     "${XTRACK_APP_DIR}/data_proc/dp_sport_status.c"
+    "${XTRACK_APP_DIR}/data_proc/sport_status_calc.c"
 
     "${XTRACK_APP_DIR}/page_manager/page.c"
     "${XTRACK_APP_DIR}/page_manager/page_manager.c"
