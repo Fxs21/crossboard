@@ -172,7 +172,7 @@ BSP 事件位: `VBUS_INSERT 0x01`, `VBUS_REMOVE 0x02`, `BATTERY_INSERT 0x04`, `B
 - 电量计: 刚上电/插电池可能读 0, 随后学习; 一次 `100% -> 71% -> 100%` 由拔插电池重新学习导致, 关机本身不清零. `REGA4H` 是估算值, 可信电量看 `battery.voltage_mv`; BSP 不操作 `REGA1H/REGA2H`.
 - KEY2: 短按锁存 0x40, 长按锁存 0x80. USB+电池下长按后约 4.1 s 断电 (2026-12-16); 仅电池下长按后 4.086 s 停止并需短按 PWR 开机 (2026-12-18, `/sdcard/pmu_btn.csv`).
 - `bsp_pmu_power_off()`: USB (2026-10-08), USB+电池 与仅电池 (2026-12-17, `/sdcard/pmu_off.csv`) 三场景均断电成功, 无自动回电; 短按 KEY2 可开机; 调用后无 `POWEROFF_RETURNED`.
-- 未验证: `AXP_IRQ` 使能收敛后是否只随已映射事件拉低, 尚未用临时固件同步记录 raw `AXP_IRQ` 电平.
+- `AXP_IRQ` 收敛 (2026-12-25, base `de5ce0f`, 临时 debug 固件): 读回 `INTEN 40=00 41=fc 42=18`; 空闲 `AXP_IRQ(TCA9554 P5)=1`, `INTSTS 48/49/4a=00/00/00`. 仅未映射的 PWRON 边沿位 `INTSTS2=0x02` 期间 `AXP_IRQ` 保持 `1`; KEY2 短按时 `INTSTS2=0x0B` (含 `0x08`), `get_events()=0x40`, `AXP_IRQ=0`, `get_events(clear=true)` 返回 `0x40`, 清除后 `INTSTS=00/00/00`, `AXP_IRQ=1`. `CHARGE_DONE` 时 `INTSTS3=0x10`, `get_events()=0x20`, `AXP_IRQ=0`, 清除后恢复 `1`. USB 串口随 VBUS 断开, VBUS 事件与 raw `AXP_IRQ` 的同步观察本次未覆盖; 映射事件和未映射边沿的收敛已确认.
 
 ## 10. RTC, PCF85063
 

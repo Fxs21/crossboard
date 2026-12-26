@@ -10,5 +10,4 @@
 - DoerS3 `camera`: 取景方向待目视裁决, 见 DoerS3 truth table `DVP 摄像头, GC0308` 段.
 - AuraS3 `touch`: 多点未确认, 见 AuraS3 truth table §5; TE 实验见 `docs/hw/auras3-display-te.md`.
 - QMI8658 gyro `gFS` 换算待确认.
-- AuraS3 `pmu`: `AXP_IRQ` 使能收敛到已映射事件尚未验证, 见 AuraS3 truth table §9.
 - AuraS3 `rtc`: 无电池时掉电保持未验证 (预期丢时).
