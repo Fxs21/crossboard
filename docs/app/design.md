@@ -19,14 +19,14 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/page_manager/` | App | 页面栈, 状态机, 动画, 拖动返回 (对应上游 X-TRACK 的 PageManager) |
 | `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
-| `xtrack/data_proc/` | App | 中间层节点: clock / gps / power / sport_status, 把 HAL 数据推给 DataCenter;`sport_status_calc.*` 是与总线/时基无关的纯计算 |
+| `xtrack/data_proc/` | App | 中间层节点: clock / gps / power / sport_status, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖总线或 LVGL |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
 | `xtrack/utils/` | App | `log.h`, `time_format.*`, `ds/` (vector, dbl_buf) |
 | `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_power.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
 | `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_power.c`, `hal_display.c` (模拟数据,CSV/GPX 回放与显示几何), `lv_conf.h`, `third_party/lvgl` (submodule) |
-| `tests/sport_status/` | 主机测试 | `sport_status_calc` 主机单测, 上游公式对账程序和 GPS 回放断言 |
+| `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `sport_status`;`tests/run_all.sh` 统一入口 |
 | `main/` | 板侧后端 | 应用入口;板侧 HAL 和 UI 接线 |
 
 ## 3. 平台边界
@@ -58,6 +58,14 @@ App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`,
 - `sim/hal/hal_gps.c` 默认生成圆轨迹;`SIM_GPS_FILE=<csv 或 gpx>` 改为回放固定数据.
 - `SIM_REPLAY_OUT=<csv>` 启用无窗口回放,虚拟 LVGL 时钟推进整个 App,并逐次导出 `SportStatus`.
 - `tests/sport_status/` 对纯计算做主机单测,用上游 TinyGPS++/`DP_SportStatus` 公式做对账,并对回放结果做断言. 用法见 `docs/app/status.md`.
+
+### GPS 纯组件
+
+三个组件都不依赖 LVGL/DataCenter, 输入输出都由调用方提供, 便于主机单测和后续接到 HAL:
+
+- `nmea_parser.*`: 流式解析原始字节, 支持任意两字母 talker 的 RMC/GGA, 校验和与字段合法性检查, 更新 `hal_gps_info_t`.
+- `gps_filter.*`: 只做有效性/卫星数状态分类 (`NO_FIX` / `UNSTABLE` / `FIXED`), 不做位置或速度平滑.
+- `track_simplifier.*`: 在线折线简化, 首点保留、共线点丢弃、偏移超阈值或方向反转时输出锚点, 输出缓冲区由调用方提供.
 
 ### LVGL 版本纪律
 

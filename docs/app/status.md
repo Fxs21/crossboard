@@ -12,11 +12,13 @@
 - 模拟器验证通道:`sim/main.c` 支持 `SIM_SHOT=/path.ppm` + `SIM_SHOT_DELAY=<ms>` 导出一帧并打印圆屏内容检查结果,`SIM_FPS=1` 打印 LVGL 实际渲染帧间隔和渲染耗时,`SIM_PERF=1` 显示 LVGL 性能/内存监视器.
 - GPS 数据链和计算验证: `dp_gps.c` 只从 `hal_gps_get_info()` 取数;模拟器默认生成圆轨迹,`SIM_GPS_FILE=<csv 或 gpx>` 可回放固定数据;`sport_status_calc` 抽为纯计算. `tests/sport_status/run.sh` 跑主机单测,上游 TinyGPS++/`DP_SportStatus` 公式对账(逐字段一致)和 `SIM_REPLAY_OUT` 回放断言(含信号中断和 GPX).
 - App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 14/16/32/48,`sim/lv_conf.h` 对应开启);应用私有字库随源码编译,不依赖 LVGL Kconfig.
+- GPS 纯组件: 新增流式 NMEA 解析 (`nmea_parser`), 有效性/卫星状态过滤 (`gps_filter`) 和在线轨迹简化 (`track_simplifier`);三者均有独立主机单测, 用 `tests/run_all.sh` 运行.
 
 ## 已知限制
 
 - 板侧未接入: `main/main.c` 还是空入口,板侧 HAL (clock / gps / power / display) 和 UI 接线都没有;真实 BSP display/touch/PMU/GNSS 未接入,目前只在 PC 模拟器上验证.
 - 板侧 GPS 模块未接入: `hal_gps_get_info()` 已由 `dp_gps.c` 调用, 但板侧 HAL 实现还没有;真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
+- 三个 GPS 纯组件尚未接入现有 `dp_gps.c` 和 `livemap` 页面: 目前只提供模块和测试, 页面轨迹仍是原来的相对像素折线.
 - 计算对齐上游 X-Track: 球面距离公式(地球半径 6371009 m, 度数转弧度常量与上游 ArduinoAPI 相同), 时间/距离/卡路里累计顺序也一致. 体重固定 65 kg; `total` 与 `single` 在同一次运行中同步累加, 没有上游的掉电存储和复位.
 - 输入模型: PC 是鼠标拖动 + 滚轮 (滚轮映射成 encoder 做组内焦点导航), 板子是电容触摸, 没有编码器;拖动返回 (`pm_root_enable_drag()`) 目前没有任何页面启用, 阈值和轴向待实测定案 (轴向由全局动画方向推出, 当前是纵向).
 - 模拟器 `SIM_FPS` 的帧间隔包含静态界面空闲期:页面稳定后只有 1 秒时钟/状态更新时渲染帧率会自然降到约 1 fps,动画期间为 60 fps 上限;这不是丢帧.
@@ -32,6 +34,14 @@
 ## 验证命令
 
 ```sh
+# 全部纯组件主机测试 (无图形环境)
+tests/run_all.sh
+
+# 单个组件测试
+tests/nmea_parser/run.sh
+tests/gps_filter/run.sh
+tests/track_simplifier/run.sh
+
 # 主机单测 + 上游公式对账 + 回放断言 (无图形环境)
 tests/sport_status/run.sh
 
