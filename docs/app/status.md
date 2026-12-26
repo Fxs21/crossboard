@@ -6,7 +6,8 @@
 
 - 并入本仓库 (subtree 保留完整历史), 布局定案: `xtrack/` (App 层) + `sim/` (PC 后端) + `main/` (板侧后端);`components/` 只保留 `bsp` 和 `shell`.
 - PC 模拟器可编可跑: LVGL 9.5.0 (submodule `85aa60d`) + SDL2,默认 466x466 圆屏;`SIM_WIDTH` / `SIM_HEIGHT` / `SIM_ROUND` 可切到 480x320 或 320x240 矩形面板.
-- root 工程 `idf.py build` 通过: App 层以 IDF 组件 `xtrack` 编入;板侧运行逻辑未接入.
+- root 工程 `idf.py build` 通过: App 层以 IDF 组件 `xtrack` 编入.
+- AuraS3 板侧接入: `main/` 通过 `bsp_ui_open()` / `bsp_ui_process()` 运行 xtrack;板侧 HAL 提供 display 几何, RTC, PMU 电量/充电状态和 GPS 无效 stub. 已烧录到 AuraS3, 串口日志确认启动页切换到表盘页, 未出现初始化错误.
 - 显示对齐上游 X-Track:引入与上游同源的 `bahnschrift_13/17/32/65` 和 `agencyb_36` 字库;表盘,启动页,地图页和系统信息页的图标,字体,配色,数据格式和入场动画与上游一致;`SportStatus` 节点统一计算速度,平均速度,里程,时间和卡路里,表盘/地图/系统信息页共用同一份数据.
 - AuraS3 466x466 圆屏布局:表盘,系统信息,地图和状态栏按 `hal_display_info_t.safe_width/safe_height` 布局;系统信息页在安全区内滚动;模拟器启用圆屏遮罩,检查可见叶子对象的边界不超出圆形区域.
 - 模拟器验证通道:`sim/main.c` 支持 `SIM_SHOT=/path.ppm` + `SIM_SHOT_DELAY=<ms>` 导出一帧并打印圆屏内容检查结果,`SIM_FPS=1` 打印 LVGL 实际渲染帧间隔和渲染耗时,`SIM_PERF=1` 显示 LVGL 性能/内存监视器.
@@ -16,8 +17,8 @@
 
 ## 已知限制
 
-- 板侧未接入: `main/main.c` 还是空入口,板侧 HAL (clock / gps / power / display) 和 UI 接线都没有;真实 BSP display/touch/PMU/GNSS 未接入,目前只在 PC 模拟器上验证.
-- 板侧 GPS 模块未接入: `hal_gps_get_info()` 已由 `dp_gps.c` 调用, 但板侧 HAL 实现还没有;真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
+- 板侧只接入了 AuraS3: 显示, RTC, 电量/充电状态已接 BSP; DoerS3 尚未接入和验证. AuraS3 的 GNSS HAL 返回无定位, 触摸点击和真机观感待人工确认.
+- 板侧 GNSS 尚未接入: AuraS3 没有 GNSS 硬件, `main/hal_gps.c` 返回无定位; DoerS3 的真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
 - 三个 GPS 纯组件尚未接入现有 `dp_gps.c` 和 `livemap` 页面: 目前只提供模块和测试, 页面轨迹仍是原来的相对像素折线.
 - 计算对齐上游 X-Track: 球面距离公式(地球半径 6371009 m, 度数转弧度常量与上游 ArduinoAPI 相同), 时间/距离/卡路里累计顺序也一致. 体重固定 65 kg; `total` 与 `single` 在同一次运行中同步累加, 没有上游的掉电存储和复位.
 - 输入模型: PC 是鼠标拖动 + 滚轮 (滚轮映射成 encoder 做组内焦点导航), 板子是电容触摸, 没有编码器;拖动返回 (`pm_root_enable_drag()`) 目前没有任何页面启用, 阈值和轴向待实测定案 (轴向由全局动画方向推出, 当前是纵向).
@@ -26,8 +27,8 @@
 
 ## 下一步
 
-1. 板侧接入: `main/` 里用 BSP 打开 UI,调 `hal_init()` 和 `app_init()`,再进 `bsp_ui_process()` 循环;先 DoerS3 后 AuraS3.
-2. 板侧 GPS HAL 实现和 NMEA 数据链定案;接入后用 `SIM_GPS_FILE` 同一批 CSV/GPX 场景在真机复跑.
+1. DoerS3 板侧接入: 用同一套 `main/` 入口和板侧 HAL, 重点接 GNSS NMEA 数据链路;接入后用 `SIM_GPS_FILE` 同一批场景在真机复跑.
+2. 板侧 GPS HAL 实现和 NMEA 数据链定案 (DoerS3).
 3. 真机触摸验证和拖动返回阈值定案.
 4. 根据真机实测调整 LVGL 刷新周期和圆屏安全区参数.
 

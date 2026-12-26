@@ -27,7 +27,7 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
 | `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_power.c`, `hal_display.c` (模拟数据,CSV/GPX 回放与显示几何), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口;板侧 HAL 和 UI 接线 |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, 电量/充电状态, GNSS 为无定位 stub |
 
 ## 3. 平台边界
 
