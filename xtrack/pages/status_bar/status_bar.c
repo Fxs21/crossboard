@@ -1,6 +1,7 @@
 #include "status_bar.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -45,6 +46,33 @@ struct status_bar_ctx_t {
 };
 
 static status_bar_ctx_t s_ctx;
+
+static void apply_style(status_bar_style_t style)
+{
+    if (style == STATUS_BAR_STYLE_BLACK) {
+        lv_obj_add_state(s_ctx.cont, LV_STATE_USER_1);
+    } else {
+        lv_obj_clear_state(s_ctx.cont, LV_STATE_USER_1);
+    }
+
+    const bool light           = style == STATUS_BAR_STYLE_LIGHT;
+    const lv_color_t fg        = light ? lv_color_black() : lv_color_white();
+    const lv_opa_t recolor_opa = light ? LV_OPA_COVER : LV_OPA_TRANSP;
+
+    lv_obj_set_style_text_color(s_ctx.label_sat, fg, 0);
+    lv_obj_set_style_text_color(s_ctx.label_clock, fg, 0);
+    lv_obj_set_style_text_color(s_ctx.label_batt, fg, 0);
+
+    lv_obj_t *icons[] = {s_ctx.img_sat, s_ctx.img_sd, s_ctx.img_batt};
+    for (size_t i = 0; i < sizeof(icons) / sizeof(icons[0]); i++) {
+        if (icons[i] == NULL) {
+            continue;
+        }
+        lv_obj_set_style_image_recolor(icons[i], lv_color_black(), 0);
+        lv_obj_set_style_image_recolor_opa(icons[i], recolor_opa, 0);
+    }
+    lv_obj_set_style_bg_color(s_ctx.obj_usage, fg, 0);
+}
 
 static void sb_set_y(void *var, int32_t value)
 {
@@ -137,10 +165,19 @@ static void refresh_battery(void)
 static void refresh_display(void)
 {
     if (s_ctx.has_gps) {
-        lv_label_set_text_fmt(s_ctx.label_sat, "%d", (int)s_ctx.gps.satellites);
+        if (s_ctx.gps.is_valid) {
+            lv_label_set_text_fmt(s_ctx.label_sat, "%d", (int)s_ctx.gps.satellites);
+        } else {
+            lv_label_set_text(s_ctx.label_sat, "--");
+        }
     }
     if (s_ctx.has_clock) {
-        lv_label_set_text_fmt(s_ctx.label_clock, "%02d:%02d", s_ctx.clock.hour, s_ctx.clock.minute);
+        if (s_ctx.clock.valid) {
+            lv_label_set_text_fmt(s_ctx.label_clock, "%02d:%02d", s_ctx.clock.hour,
+                                  s_ctx.clock.minute);
+        } else {
+            lv_label_set_text(s_ctx.label_clock, "--:--");
+        }
     }
     if (s_ctx.has_power) {
         refresh_battery();
@@ -218,11 +255,7 @@ static int on_data_event(account_t *account, account_event_param_t *param)
         LOG_I(TAG, "StatusBar %s", info->param.appear ? "shown" : "hidden");
         return ACCOUNT_OK;
     case STATUS_BAR_CMD_SET_STYLE:
-        if (info->param.style == STATUS_BAR_STYLE_TRANSP) {
-            lv_obj_clear_state(s_ctx.cont, LV_STATE_USER_1);
-        } else {
-            lv_obj_add_state(s_ctx.cont, LV_STATE_USER_1);
-        }
+        apply_style(info->param.style);
         return ACCOUNT_OK;
     default:
         return ACCOUNT_ERR_UNSUPPORTED;
@@ -232,17 +265,11 @@ static int on_data_event(account_t *account, account_event_param_t *param)
 static void styles_init(lv_style_t *label_style, bool round)
 {
     lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_TRANSP, LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(s_ctx.cont, lv_color_hex(0x333333), LV_STATE_DEFAULT);
 
     lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_60, LV_STATE_USER_1);
     lv_obj_set_style_bg_color(s_ctx.cont, lv_color_black(), LV_STATE_USER_1);
     lv_obj_set_style_shadow_color(s_ctx.cont, lv_color_black(), LV_STATE_USER_1);
     lv_obj_set_style_shadow_width(s_ctx.cont, 10, LV_STATE_USER_1);
-
-    static lv_style_transition_dsc_t transition;
-    static const lv_style_prop_t props[] = {LV_STYLE_BG_COLOR, LV_STYLE_OPA, LV_STYLE_PROP_INV};
-    lv_style_transition_dsc_init(&transition, props, lv_anim_path_ease_out, 200, 0, NULL);
-    lv_obj_set_style_transition(s_ctx.cont, &transition, LV_STATE_USER_1);
 
     lv_style_init(label_style);
     lv_style_set_text_color(label_style, lv_color_white());
@@ -334,18 +361,18 @@ void status_bar_init(data_center_t *dc)
     s_ctx.label_sat = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_sat, &label_style, 0);
     lv_obj_align_to(s_ctx.label_sat, s_ctx.img_sat, LV_ALIGN_OUT_RIGHT_MID, 5, 0);
-    lv_label_set_text(s_ctx.label_sat, "0");
+    lv_label_set_text(s_ctx.label_sat, "--");
 
     sd_image_init();
 
     s_ctx.label_clock = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_clock, &label_style, 0);
-    lv_label_set_text(s_ctx.label_clock, "00:00");
+    lv_label_set_text(s_ctx.label_clock, "--:--");
     lv_obj_center(s_ctx.label_clock);
 
     battery_init(&label_style, display.is_round != 0);
 
-    lv_obj_clear_state(s_ctx.cont, LV_STATE_USER_1);
+    apply_style(STATUS_BAR_STYLE_TRANSP);
     lv_obj_add_flag(s_ctx.cont, LV_OBJ_FLAG_HIDDEN);
 
     lv_timer_t *timer = lv_timer_create(on_timer, 1000, NULL);

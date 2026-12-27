@@ -25,11 +25,26 @@ static int on_model_event(account_t *account, account_event_param_t *param)
             return ACCOUNT_ERR_SIZE;
         }
         memcpy(&model->gps_info, param->data, sizeof(model->gps_info));
+    } else if (strcmp(publisher, "IMU") == 0) {
+        if (param->size != sizeof(model->imu_info)) {
+            return ACCOUNT_ERR_SIZE;
+        }
+        memcpy(&model->imu_info, param->data, sizeof(model->imu_info));
+    } else if (strcmp(publisher, "MAG") == 0) {
+        if (param->size != sizeof(model->mag_info)) {
+            return ACCOUNT_ERR_SIZE;
+        }
+        memcpy(&model->mag_info, param->data, sizeof(model->mag_info));
     } else if (strcmp(publisher, "Power") == 0) {
         if (param->size != sizeof(model->power_info)) {
             return ACCOUNT_ERR_SIZE;
         }
         memcpy(&model->power_info, param->data, sizeof(model->power_info));
+    } else if (strcmp(publisher, "Storage") == 0) {
+        if (param->size != sizeof(model->storage_info)) {
+            return ACCOUNT_ERR_SIZE;
+        }
+        memcpy(&model->storage_info, param->data, sizeof(model->storage_info));
     } else if (strcmp(publisher, "SportStatus") == 0) {
         if (param->size != sizeof(model->sport_status)) {
             return ACCOUNT_ERR_SIZE;
@@ -58,8 +73,17 @@ void system_infos_model_init(system_infos_model_t *model, data_center_t *data_ce
     if (!account_subscribe(model->account, "GPS")) {
         LOG_W(TAG, "cannot subscribe to GPS");
     }
+    if (!account_subscribe(model->account, "IMU")) {
+        LOG_W(TAG, "cannot subscribe to IMU");
+    }
+    if (!account_subscribe(model->account, "MAG")) {
+        LOG_W(TAG, "cannot subscribe to MAG");
+    }
     if (!account_subscribe(model->account, "Power")) {
         LOG_W(TAG, "cannot subscribe to Power");
+    }
+    if (!account_subscribe(model->account, "Storage")) {
+        LOG_W(TAG, "cannot subscribe to Storage");
     }
     if (!account_subscribe(model->account, "SportStatus")) {
         LOG_W(TAG, "cannot subscribe to SportStatus");
@@ -92,7 +116,10 @@ int system_infos_model_pull(system_infos_model_t *model)
     } pulls[] = {
         {"Clock", &model->clock_info, sizeof(model->clock_info)},
         {"GPS", &model->gps_info, sizeof(model->gps_info)},
+        {"IMU", &model->imu_info, sizeof(model->imu_info)},
+        {"MAG", &model->mag_info, sizeof(model->mag_info)},
         {"Power", &model->power_info, sizeof(model->power_info)},
+        {"Storage", &model->storage_info, sizeof(model->storage_info)},
         {"SportStatus", &model->sport_status, sizeof(model->sport_status)},
     };
 

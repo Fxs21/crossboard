@@ -18,13 +18,14 @@
 #include <stdbool.h>
 
 typedef enum {
-    STATUS_BAR_STYLE_TRANSP, /**< Transparent (map pages) */
-    STATUS_BAR_STYLE_BLACK,  /**< Semi-opaque black (normal pages) */
+    STATUS_BAR_STYLE_TRANSP, /**< Transparent background, white foreground (dark pages) */
+    STATUS_BAR_STYLE_BLACK,  /**< Semi-opaque black background, white foreground */
+    STATUS_BAR_STYLE_LIGHT,  /**< Transparent background, black foreground (light maps) */
 } status_bar_style_t;
 
 typedef enum {
     STATUS_BAR_CMD_APPEAR,    /**< Show/hide the bar */
-    STATUS_BAR_CMD_SET_STYLE, /**< Switch between TRANSP / BLACK */
+    STATUS_BAR_CMD_SET_STYLE, /**< Switch between TRANSP / BLACK / LIGHT */
 } status_bar_cmd_t;
 
 typedef struct {

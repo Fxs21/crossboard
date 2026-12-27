@@ -1,20 +1,34 @@
 #include "system_infos_page.h"
 
-#include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
 #include "log.h"
+#include "lvgl.h"
 #include "page_manager/page_manager.h"
 #include "time_format.h"
 
 #define TAG       "system_infos"
 #define UPDATE_MS 1000
 
-static uint32_t s_boot_tick;
-static int s_mag_tick;
+#define XTRACK_STRINGIFY_(x) #x
+#define XTRACK_STRINGIFY(x)  XTRACK_STRINGIFY_(x)
+
+#if defined(__clang__)
+#define COMPILER_NAME "Clang"
+#define COMPILER_VERSION                                        \
+    "v" XTRACK_STRINGIFY(__clang_major__) "." XTRACK_STRINGIFY( \
+        __clang_minor__) "." XTRACK_STRINGIFY(__clang_patchlevel__)
+#elif defined(__GNUC__)
+#define COMPILER_NAME "GCC"
+#define COMPILER_VERSION                                                                      \
+    "v" XTRACK_STRINGIFY(__GNUC__) "." XTRACK_STRINGIFY(__GNUC_MINOR__) "." XTRACK_STRINGIFY( \
+        __GNUC_PATCHLEVEL__)
+#else
+#define COMPILER_NAME    "Unknown"
+#define COMPILER_VERSION "N/A"
+#endif
 
 static void scroll_to_icon(lv_obj_t *icon)
 {
@@ -54,8 +68,11 @@ static void on_root_click(lv_event_t *event)
 
 static const char *power_state_text(const hal_power_info_t *power)
 {
-    if (!power->valid || !power->battery_present) {
-        return power->valid ? "NO BATTERY" : "--";
+    if (!power->valid) {
+        return "N/A";
+    }
+    if (!power->battery_present) {
+        return "NO BATTERY";
     }
     switch (power->power_state) {
     case HAL_POWER_STATE_STANDBY:
@@ -65,14 +82,14 @@ static const char *power_state_text(const hal_power_info_t *power)
     case HAL_POWER_STATE_DISCHARGING:
         return "DISCHARGING";
     default:
-        return "--";
+        return "N/A";
     }
 }
 
 static const char *charge_state_text(const hal_power_info_t *power)
 {
     if (!power->valid || !power->battery_present) {
-        return "--";
+        return "N/A";
     }
     switch (power->charge_state) {
     case HAL_POWER_CHARGE_TRICKLE:
@@ -88,17 +105,81 @@ static const char *charge_state_text(const hal_power_info_t *power)
     case HAL_POWER_CHARGE_NOT_CHARGING:
         return "NOT CHARGING";
     default:
-        return "--";
+        return "N/A";
     }
 }
 
 static void format_millivolts(int32_t millivolts, char *out, size_t out_size)
 {
     if (millivolts < 0) {
-        snprintf(out, out_size, "--");
+        snprintf(out, out_size, "N/A");
         return;
     }
     snprintf(out, out_size, "%0.2f V", (double)millivolts / 1000.0);
+}
+
+static void format_bytes(uint64_t bytes, char *out, size_t out_size)
+{
+    const double gib = (double)bytes / (1024.0 * 1024.0 * 1024.0);
+    const double mib = (double)bytes / (1024.0 * 1024.0);
+    const double kib = (double)bytes / 1024.0;
+
+    if (bytes >= 1024ULL * 1024ULL * 1024ULL) {
+        snprintf(out, out_size, "%0.1f GB", gib);
+    } else if (bytes >= 1024ULL * 1024ULL) {
+        snprintf(out, out_size, "%0.1f MB", mib);
+    } else if (bytes >= 1024ULL) {
+        snprintf(out, out_size, "%0.1f KB", kib);
+    } else {
+        snprintf(out, out_size, "%llu B", (unsigned long long)bytes);
+    }
+}
+
+static const char *storage_type_text(hal_storage_type_t type)
+{
+    switch (type) {
+    case HAL_STORAGE_TYPE_SDSC:
+        return "SDSC";
+    case HAL_STORAGE_TYPE_SDHC:
+        return "SDHC";
+    case HAL_STORAGE_TYPE_SDXC:
+        return "SDXC";
+    case HAL_STORAGE_TYPE_MMC:
+        return "MMC";
+    case HAL_STORAGE_TYPE_SDIO:
+        return "SDIO";
+    case HAL_STORAGE_TYPE_HOST:
+        return "HOST";
+    default:
+        return "N/A";
+    }
+}
+
+static const char *storage_fs_text(hal_storage_fs_t fs_type)
+{
+    switch (fs_type) {
+    case HAL_STORAGE_FS_FATFS:
+        return "FATFS";
+    case HAL_STORAGE_FS_HOST:
+        return "HOST";
+    default:
+        return "N/A";
+    }
+}
+
+static void format_storage(char *out, size_t out_size, const hal_storage_info_t *storage)
+{
+    if (!storage->mounted) {
+        snprintf(out, out_size, "N/A\nN/A\nN/A\nN/A\nN/A");
+        return;
+    }
+
+    char size[24];
+    char free_size[24];
+    format_bytes(storage->total_bytes, size, sizeof(size));
+    format_bytes(storage->free_bytes, free_size, sizeof(free_size));
+    snprintf(out, out_size, "OK\n%s\n%s\n%s\n%s", size, free_size, storage_type_text(storage->type),
+             storage_fs_text(storage->fs_type));
 }
 
 static void format_power(char *out, size_t out_size, const hal_power_info_t *power)
@@ -110,21 +191,21 @@ static void format_power(char *out, size_t out_size, const hal_power_info_t *pow
     char temperature[16];
 
     if (!power->valid) {
-        snprintf(usage, sizeof(usage), "--");
-        snprintf(voltage, sizeof(voltage), "--");
-        snprintf(usb, sizeof(usb), "--");
-        snprintf(system, sizeof(system), "--");
-        snprintf(temperature, sizeof(temperature), "--");
+        snprintf(usage, sizeof(usage), "N/A");
+        snprintf(voltage, sizeof(voltage), "N/A");
+        snprintf(usb, sizeof(usb), "N/A");
+        snprintf(system, sizeof(system), "N/A");
+        snprintf(temperature, sizeof(temperature), "N/A");
     } else {
         if (power->battery_present && power->percent >= 0 && power->percent <= 100) {
             snprintf(usage, sizeof(usage), "%d%%", (int)power->percent);
         } else {
-            snprintf(usage, sizeof(usage), "--");
+            snprintf(usage, sizeof(usage), "N/A");
         }
         if (power->battery_present) {
             format_millivolts(power->voltage_mv, voltage, sizeof(voltage));
         } else {
-            snprintf(voltage, sizeof(voltage), "--");
+            snprintf(voltage, sizeof(voltage), "N/A");
         }
         if (power->usb_present) {
             format_millivolts(power->vbus_voltage_mv, usb, sizeof(usb));
@@ -139,7 +220,7 @@ static void format_power(char *out, size_t out_size, const hal_power_info_t *pow
             snprintf(temperature, sizeof(temperature), "%s%d.%d C", sign, (int)(abs_t / 10),
                      (int)(abs_t % 10));
         } else {
-            snprintf(temperature, sizeof(temperature), "--");
+            snprintf(temperature, sizeof(temperature), "N/A");
         }
     }
 
@@ -160,46 +241,61 @@ static void update_view(page_system_infos_t *page)
     system_infos_view_set_data(&page->view.sport, buf);
 
     if (model->gps_info.is_valid) {
-        snprintf(buf, sizeof(buf),
-                 "%0.6f\n%0.6f\n%0.2fm\n%04u-%02u-%02u\n%02u:%02u:%02u\n%0.1f deg\n%0.1fkm/h",
+        snprintf(buf, sizeof(buf), "%0.6f\n%0.6f\n%0.2fm\nN/A\nN/A\n%0.1f deg\n%0.1fkm/h",
                  model->gps_info.latitude, model->gps_info.longitude,
-                 (double)model->gps_info.altitude, (unsigned)model->clock_info.year,
-                 (unsigned)model->clock_info.month, (unsigned)model->clock_info.day,
-                 (unsigned)model->clock_info.hour, (unsigned)model->clock_info.minute,
-                 (unsigned)model->clock_info.second, (double)model->gps_info.course,
+                 (double)model->gps_info.altitude, (double)model->gps_info.course,
                  (double)model->gps_info.speed);
     } else {
-        snprintf(buf, sizeof(buf), "--\n--\n--\n--\n--\n--\n--");
+        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
     }
     system_infos_view_set_data(&page->view.gps, buf);
 
-    s_mag_tick++;
-    const float direction = fmodf(s_mag_tick * 7.3f, 360.0f);
-    snprintf(buf, sizeof(buf), "%0.1f deg\n%d\n%d\n%d", (double)direction, (rand() % 2001) - 1000,
-             (rand() % 2001) - 1000, (rand() % 2001) - 1000);
+    if (model->mag_info.valid) {
+        snprintf(buf, sizeof(buf), "%0.1f deg\n%d\n%d\n%d", (double)model->mag_info.heading_deg,
+                 (int)model->mag_info.x, (int)model->mag_info.y, (int)model->mag_info.z);
+    } else {
+        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A");
+    }
     system_infos_view_set_data(&page->view.mag, buf);
 
-    snprintf(buf, sizeof(buf), "%d\n%d\n%d\n%d\n%d\n%d\n%d", (int)(lv_tick_get() / 100) % 10000,
-             (int)(lv_tick_get() % 1000), (int)((lv_tick_get() / 10) % 1000),
-             (int)((lv_tick_get() / 100) % 1000), (int)((lv_tick_get() / 20) % 1000),
-             (int)((lv_tick_get() / 30) % 1000), (int)((lv_tick_get() / 40) % 1000));
+    if (model->imu_info.valid) {
+        char step[16];
+        if (model->imu_info.steps_valid) {
+            snprintf(step, sizeof(step), "%lu", (unsigned long)model->imu_info.steps);
+        } else {
+            snprintf(step, sizeof(step), "N/A");
+        }
+        snprintf(buf, sizeof(buf), "%s\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f", step,
+                 (double)model->imu_info.accel_mps2_x, (double)model->imu_info.accel_mps2_y,
+                 (double)model->imu_info.accel_mps2_z, (double)model->imu_info.gyro_rads_x,
+                 (double)model->imu_info.gyro_rads_y, (double)model->imu_info.gyro_rads_z);
+    } else {
+        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
+    }
     system_infos_view_set_data(&page->view.imu, buf);
 
-    snprintf(buf, sizeof(buf), "%04u-%02u-%02u\n%02u:%02u:%02u", (unsigned)model->clock_info.year,
-             (unsigned)model->clock_info.month, (unsigned)model->clock_info.day,
-             (unsigned)model->clock_info.hour, (unsigned)model->clock_info.minute,
-             (unsigned)model->clock_info.second);
+    if (model->clock_info.valid) {
+        snprintf(buf, sizeof(buf), "%04u-%02u-%02u\n%02u:%02u:%02u",
+                 (unsigned)model->clock_info.year, (unsigned)model->clock_info.month,
+                 (unsigned)model->clock_info.day, (unsigned)model->clock_info.hour,
+                 (unsigned)model->clock_info.minute, (unsigned)model->clock_info.second);
+    } else {
+        snprintf(buf, sizeof(buf), "N/A\nN/A");
+    }
     system_infos_view_set_data(&page->view.rtc, buf);
 
     format_power(buf, sizeof(buf), &model->power_info);
     system_infos_view_set_data(&page->view.battery, buf);
 
-    system_infos_view_set_data(&page->view.storage, "OK\n128 MB\nFAT32\nSTDC");
+    format_storage(buf, sizeof(buf), &model->storage_info);
+    system_infos_view_set_data(&page->view.storage, buf);
 
-    const uint32_t boot_sec = (lv_tick_get() - s_boot_tick) / 1000;
-    snprintf(buf, sizeof(buf), "X-TRACK v2.7\ncrossboard\nLVGL 9.5\n%02u:%02u:%02u\nGCC\n" __DATE__,
-             (unsigned)(boot_sec / 3600), (unsigned)((boot_sec / 60) % 60),
-             (unsigned)(boot_sec % 60));
+    char uptime[24];
+    time_format_duration_ms((uint64_t)lv_tick_get(), uptime, sizeof(uptime));
+    snprintf(buf, sizeof(buf), "X-TRACK v2.7\ncrossboard\nv%u.%u.%u\n%s\n%s\n%s\n%s\n%s",
+             (unsigned)LVGL_VERSION_MAJOR, (unsigned)LVGL_VERSION_MINOR,
+             (unsigned)LVGL_VERSION_PATCH, uptime, COMPILER_NAME, COMPILER_VERSION, __DATE__,
+             __TIME__);
     system_infos_view_set_data(&page->view.system, buf);
 }
 
@@ -215,10 +311,6 @@ static void on_load(page_t *base)
     page_system_infos_t *page = (page_system_infos_t *)base;
 
     system_infos_view_create(&page->view, base->root);
-
-    if (s_boot_tick == 0) {
-        s_boot_tick = lv_tick_get();
-    }
 
     system_infos_model_init(&page->model, g_data_center);
     system_infos_model_pull(&page->model);

@@ -1,8 +1,9 @@
 /**
  * @file hal_clock.c
- * @brief HAL clock — system time (localtime)
+ * @brief HAL clock -- host system time (localtime)
  */
 #include "hal_clock.h"
+#include <string.h>
 #include <time.h>
 #include <sys/time.h>
 
@@ -13,12 +14,18 @@ void hal_clock_init(void)
 
 void hal_clock_get_info(hal_clock_info_t *out_info)
 {
+    memset(out_info, 0, sizeof(*out_info));
+
     struct timeval tv;
     gettimeofday(&tv, NULL);
 
-    time_t t = tv.tv_sec;
+    time_t t      = tv.tv_sec;
     struct tm *lt = localtime(&t);
+    if (lt == NULL) {
+        return;
+    }
 
+    out_info->valid  = 1;
     out_info->year   = lt->tm_year + 1900;
     out_info->month  = lt->tm_mon + 1;
     out_info->day    = lt->tm_mday;

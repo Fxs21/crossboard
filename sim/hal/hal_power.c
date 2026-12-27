@@ -1,9 +1,10 @@
 /**
  * @file hal_power.c
- * @brief HAL power — simulated battery (SDL simulator)
+ * @brief HAL power -- simulated battery for the PC simulator
  *
- * Default mode cycles battery from 100% -> 0% -> 100% over ~100 seconds.
- * SIM_POWER_MODE overrides the state for UI verification:
+ * The simulator has no battery hardware. The default runs a 100 second
+ * charge/discharge cycle so the battery UI and StatusBar animation are
+ * exercised. SIM_POWER_MODE selects a fixed fixture for UI verification:
  *   charging | done | discharging | no_battery | invalid
  */
 #include "hal_power.h"
@@ -11,11 +12,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
 #include <time.h>
-
-/* Period of one full charge/discharge cycle (seconds) */
-#define POWER_CYCLE_SEC 100
 
 static bool mode_is(const char *mode)
 {
@@ -30,6 +27,13 @@ static void reset_unknown(hal_power_info_t *out_info)
     out_info->voltage_mv        = -1;
     out_info->system_voltage_mv = -1;
     out_info->vbus_voltage_mv   = -1;
+}
+
+static uint64_t monotonic_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 
 static int32_t battery_voltage_mv(int32_t percent)
@@ -96,6 +100,38 @@ static void fill_no_battery(hal_power_info_t *out_info)
     out_info->pmu_temp_c_x10    = 302;
 }
 
+static void fill_cycle(hal_power_info_t *out_info)
+{
+    const int32_t cycle_pos = (int32_t)((monotonic_ms() / 1000u) % 100u);
+    const float t           = (float)cycle_pos / 100.0f;
+
+    out_info->valid           = 1;
+    out_info->battery_present = 1;
+    out_info->pmu_temp_valid  = 1;
+    out_info->pmu_temp_c_x10  = 300 + (cycle_pos % 50);
+
+    if (t < 0.5f) {
+        /* Discharging: 100% -> 0% */
+        const int32_t pct           = (int32_t)((1.0f - t * 2.0f) * 100.0f + 0.5f);
+        out_info->percent           = pct;
+        out_info->voltage_mv        = battery_voltage_mv(pct);
+        out_info->power_state       = HAL_POWER_STATE_DISCHARGING;
+        out_info->charge_state      = HAL_POWER_CHARGE_NOT_CHARGING;
+        out_info->usb_present       = 0;
+        out_info->system_voltage_mv = out_info->voltage_mv;
+    } else {
+        /* Charging: 0% -> 100% */
+        const int32_t pct           = (int32_t)((t - 0.5f) * 2.0f * 100.0f + 0.5f);
+        out_info->percent           = pct;
+        out_info->voltage_mv        = battery_voltage_mv(pct);
+        out_info->power_state       = HAL_POWER_STATE_CHARGING;
+        out_info->charge_state      = charge_state_for_percent(pct);
+        out_info->usb_present       = 1;
+        out_info->vbus_voltage_mv   = 5020;
+        out_info->system_voltage_mv = 4050;
+    }
+}
+
 void hal_power_get_info(hal_power_info_t *out_info)
 {
     if (out_info == NULL) {
@@ -123,35 +159,5 @@ void hal_power_get_info(hal_power_info_t *out_info)
         return;
     }
 
-    /* Use time as a pseudo-random counter for the cycle */
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    const long cycle_pos = tv.tv_sec % POWER_CYCLE_SEC;
-    const float t        = (float)cycle_pos / (float)POWER_CYCLE_SEC;
-
-    out_info->valid           = 1;
-    out_info->battery_present = 1;
-    out_info->pmu_temp_valid  = 1;
-    out_info->pmu_temp_c_x10  = 300 + (int32_t)(cycle_pos % 50);
-
-    if (t < 0.5f) {
-        /* Discharging: 100% -> 0% */
-        const int32_t pct           = (int32_t)((1.0f - t * 2.0f) * 100.0f + 0.5f);
-        out_info->percent           = pct;
-        out_info->voltage_mv        = battery_voltage_mv(pct);
-        out_info->power_state       = HAL_POWER_STATE_DISCHARGING;
-        out_info->charge_state      = HAL_POWER_CHARGE_NOT_CHARGING;
-        out_info->usb_present       = 0;
-        out_info->system_voltage_mv = out_info->voltage_mv;
-    } else {
-        /* Charging: 0% -> 100% */
-        const int32_t pct           = (int32_t)((t - 0.5f) * 2.0f * 100.0f + 0.5f);
-        out_info->percent           = pct;
-        out_info->voltage_mv        = battery_voltage_mv(pct);
-        out_info->power_state       = HAL_POWER_STATE_CHARGING;
-        out_info->charge_state      = charge_state_for_percent(pct);
-        out_info->usb_present       = 1;
-        out_info->vbus_voltage_mv   = 5020;
-        out_info->system_voltage_mv = 4050;
-    }
+    fill_cycle(out_info);
 }

@@ -16,8 +16,10 @@ static void update_view(page_livemap_t *page)
     const sport_status_t *sport = &page->model.sport_status;
 
     lv_label_set_text_fmt(page->view.sport_info.label_speed, "%02d", (int)sport->speed_kph);
-    lv_label_set_text_fmt(page->view.sport_info.label_trip, "%0.1f km",
-                          (double)(sport->single_distance_m / 1000.0f));
+
+    snprintf(text, sizeof(text), "%0.1f km", (double)(sport->single_distance_m / 1000.0f));
+    lv_label_set_text(page->view.sport_info.label_trip, text);
+
     time_format_duration_ms(sport->single_time_ms, text, sizeof(text));
     lv_label_set_text(page->view.sport_info.label_time, text);
 
@@ -58,7 +60,7 @@ static void on_will_appear(page_t *base)
     livemap_model_pull(&page->model);
     update_view(page);
     livemap_view_set_loading_visible(&page->view, true);
-    livemap_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_BLACK);
+    livemap_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_LIGHT);
 }
 
 static void on_did_appear(page_t *base)

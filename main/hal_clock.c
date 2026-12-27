@@ -45,6 +45,7 @@ void hal_clock_get_info(hal_clock_info_t *out_info)
     bsp_rtc_time_t time;
     bool valid = false;
     if (bsp_rtc_get_time(s_rtc, &time, &valid) == ESP_OK && valid) {
+        out_info->valid  = 1;
         out_info->year   = time.year;
         out_info->month  = time.month;
         out_info->day    = time.day;

@@ -13,4 +13,7 @@
 ENTRY(Clock, sizeof(hal_clock_info_t), dp_clock_init)
 ENTRY(Power, sizeof(hal_power_info_t), dp_power_init)
 ENTRY(GPS, sizeof(hal_gps_info_t), dp_gps_init)
+ENTRY(IMU, sizeof(hal_imu_info_t), dp_imu_init)
+ENTRY(MAG, sizeof(hal_mag_info_t), dp_mag_init)
+ENTRY(Storage, sizeof(hal_storage_info_t), dp_storage_init)
 ENTRY(SportStatus, sizeof(sport_status_t), dp_sport_status_init)

@@ -14,6 +14,7 @@ extern "C" {
  * @brief  Clock information structure
  */
 typedef struct {
+    uint8_t valid;   /**< Non-zero when the time source is valid and synchronized */
     uint16_t year;   /**< Year (e.g. 2026) */
     uint8_t month;   /**< Month (1-12) */
     uint8_t day;     /**< Day (1-31) */

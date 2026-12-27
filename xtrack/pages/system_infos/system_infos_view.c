@@ -250,13 +250,14 @@ void system_infos_view_create(system_infos_view_t *view, lv_obj_t *root)
     item_create(&view->gps, viewport, "GPS", "map_location",
                 "Latitude\nLongitude\nAltitude\nUTC Time\n\nCourse\nSpeed");
     item_create(&view->mag, viewport, "MAG", "compass", "Compass\nX\nY\nZ");
-    item_create(&view->imu, viewport, "IMU", "gyroscope", "Step\nAx\nAy\nAz\nGx\nGy\nGz");
+    item_create(&view->imu, viewport, "IMU", "gyroscope",
+                "Step\nAx m/s2\nAy m/s2\nAz m/s2\nGx rad/s\nGy rad/s\nGz rad/s");
     item_create(&view->rtc, viewport, "RTC", "time_info", "Date\nTime");
     item_create(&view->battery, viewport, "Battery", "battery_info",
                 "Power\nStage\nUsage\nVoltage\nUSB\nSystem\nPMU Temp");
-    item_create(&view->storage, viewport, "Storage", "storage", "Status\nSize\nType\nVersion");
+    item_create(&view->storage, viewport, "Storage", "storage", "Status\nSize\nFree\nType\nFS");
     item_create(&view->system, viewport, "System", "system_info",
-                "Firmware\nAuthor\nLVGL\nSysTick\nCompiler\n\nBuild\n");
+                "Firmware\nProject\nLVGL\nSysTick\nCompiler\nVersion\nBuild\nTime");
 }
 
 void system_infos_view_delete(system_infos_view_t *view)

@@ -42,12 +42,17 @@ cmake --build sim/build
 # 矩形 480x320 视图
 SIM_WIDTH=480 SIM_HEIGHT=320 SIM_ROUND=0 ./sim/build/lvgl-sim
 
-# 固定电池状态 (charging | done | discharging | no_battery | invalid)
+# 固定电源场景 (charging | done | discharging | no_battery | invalid), 默认运行 100 秒充放电循环
 SIM_POWER_MODE=charging ./sim/build/lvgl-sim
+
+# 关闭模拟器的 IMU 或 MAG 假数据, 验证 N/A 显示
+SIM_IMU_MODE=invalid SIM_MAG_MODE=invalid ./sim/build/lvgl-sim
 
 # 生成截图后退出, 同时检查圆屏内容是否越界
 SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=6500 ./sim/build/lvgl-sim
 ```
+
+模拟器默认提供模拟的 GPS、IMU、MAG 和电池数据用于 UI 验证; `SIM_POWER_MODE`, `SIM_IMU_MODE`, `SIM_MAG_MODE` 可固定或关闭对应数据. 存储卡片读取主机根文件系统; RTC 使用主机系统时间.
 
 原版 X-Track 模拟器不在本仓库中, 上游源码在 `https://github.com/FASTSHIFT/X-TRACK`, 对应 `Software/X-Track/LinuxSDL2` 目录:
 

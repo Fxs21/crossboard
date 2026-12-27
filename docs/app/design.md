@@ -19,15 +19,15 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/page_manager/` | App | 页面栈, 状态机, 动画, 拖动返回 (对应上游 X-TRACK 的 PageManager) |
 | `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
-| `xtrack/data_proc/` | App | 中间层节点: clock / gps / power / sport_status, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖总线或 LVGL |
+| `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sport_status, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖总线或 LVGL |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
 | `xtrack/utils/` | App | `log.h`, `time_format.*`, `ds/` (vector, dbl_buf) |
-| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_power.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
+| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
-| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_power.c`, `hal_display.c` (模拟数据,CSV/GPX 回放与显示几何), `lv_conf.h`, `third_party/lvgl` (submodule) |
+| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, PMU 电源/电池状态, GNSS 为无定位 stub |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub |
 
 ## 3. 平台边界
 
@@ -71,9 +71,26 @@ App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`,
 
 466x466 圆屏使用单独的字号档 (`bahnschrift_18/22/44/90` 和 `agencyb_50`), 矩形屏保留上游 480x320 的字号 (`bahnschrift_13/17/32/65`, `agencyb_36`). 表盘的速度面板在圆屏上采用整体居中的弹性布局, 避免文字只按顶部偏移导致纵向偏心. 新字号由 `xtrack/assets/*.ttf` 经 `lv_font_conv` 生成, 输出在 `xtrack/resource/font/`, 通过 `resource_pool` 取用.
 
+### 状态栏与地图布局
+
+状态栏支持 `TRANSP` (透明底白字), `BLACK` (半透明黑底白字) 和 `LIGHT` (透明底黑字) 三种样式; `LIGHT` 用于白底地图页, 状态栏文字和图标都为黑色, 不显示状态栏框. 页面切换时直接设置样式, 不做背景色过渡, 避免出现灰底闪烁. 地图页底部信息采用透明背景的紧凑布局, 速度/单位与里程/时间两列整体上下居中; 圆屏上放在内接正方形地图区域下方, 不覆盖地图有效区域.
+
+### 数值格式化
+
+App 内浮点文本统一使用 C 标准库 `snprintf` 格式化后再调用 `lv_label_set_text`. 原因是板侧 LVGL 使用内置 `sprintf` 且 `LV_USE_FLOAT` 关闭, `lv_label_set_text_fmt` 的 `%f` 不会格式化浮点数而会输出字面字符 `f`; PC 模拟器使用 libc `sprintf`, 因此同一代码在模拟器上看不出这个问题.
+
 ### 电源数据
 
-`hal_power_info_t` 用 `valid`, `battery_present`, `usb_present`, `power_state`, `charge_state` 和带 -1 哨兵的电量/电压字段描述 PMU 状态; PMU 温度是芯片温度, 不是电池温度. AuraS3 的 `main/hal_power.c` 映射 `bsp_pmu_status_t`, 没有 PMU 的板保持 `valid=0`. 模拟器 `sim/hal/hal_power.c` 默认循环充放电, `SIM_POWER_MODE=<charging|done|discharging|no_battery|invalid>` 可固定场景. SystemInfos 的 Battery 卡片显示 Power/Stage/Usage/Voltage/USB/System/PMU Temp 七行, StatusBar 在没有有效电池数据时显示 `--`.
+`hal_power_info_t` 用 `valid`, `battery_present`, `usb_present`, `power_state`, `charge_state` 和带 -1 哨兵的电量/电压字段描述 PMU 状态; PMU 温度是芯片温度, 不是电池温度. AuraS3 的 `main/hal_power.c` 映射 `bsp_pmu_status_t`, 没有 PMU 的板保持 `valid=0`. 模拟器 `sim/hal/hal_power.c` 默认运行 100 秒充放电循环, `SIM_POWER_MODE=<charging|done|discharging|no_battery|invalid>` 可固定 UI 验证场景或关闭数据. SystemInfos 的 Battery 卡片显示 Power/Stage/Usage/Voltage/USB/System/PMU Temp 七行, 无效显示 `N/A`; StatusBar 在没有有效电池数据时显示 `--`.
+
+### IMU, 存储与 RTC
+
+- `hal_clock_info_t.valid` 表示时间源有效: AuraS3 从 PCF85063 的 OS 标志得到, 模拟器使用主机系统时间. 无效时 RTC 卡片显示 `N/A`, StatusBar 显示 `--:--`. GPS 数据结构当前没有 UTC 时间字段, GPS 卡片显示 `N/A`, 不借用本机 RTC 时间.
+- `hal_imu_info_t` 来自 QMI8658: AuraS3 通过 `bsp_imu_*` 读取加速度 (m/s^2) 和角速度 (rad/s); 模拟器默认生成模拟加速度/角速度/步数, `SIM_IMU_MODE=invalid` 可关闭. 当前 BSP 驱动没有提供 QMI8658 步数计数, 板侧 IMU 卡片的 Step 行显示 `N/A`.
+- `hal_mag_info_t` 来自磁力计: AuraS3 和 DoerS3 都没有磁力计, 板侧返回无数据并显示 `N/A`; 模拟器默认生成模拟方向角和 X/Y/Z, `SIM_MAG_MODE=invalid` 可关闭.
+- `hal_storage_info_t` 来自 SD 卡: AuraS3 通过 `bsp_sdcard_*` 挂载 `/sdcard` 并读取容量/剩余空间/卡类型; 模拟器读取主机根文件系统 (`HOST`). 未挂载时 Storage 卡片显示 `N/A`.
+- System 卡片使用编译期 LVGL 版本/编译器名称和版本/Build 日期和时间, 运行时 SysTick; 左右列严格保持同样行数, Firmware/Project/LVGL/SysTick/Compiler/Version/Build/Time 一一对应.
+- SystemInfos 的每张卡片按同一行数定义左右列, 板侧数据缺失统一显示 `N/A`; 模拟器默认提供假数据用于 UI 验证, 可通过 `SIM_IMU_MODE=invalid`, `SIM_MAG_MODE=invalid`, `SIM_POWER_MODE=invalid` 切回 `N/A` 场景.
 
 ### LVGL 版本纪律
 

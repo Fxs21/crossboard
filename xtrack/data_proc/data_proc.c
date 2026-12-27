@@ -10,7 +10,10 @@
 
 #include "hal/hal_clock.h"
 #include "hal/hal_gps.h"
+#include "hal/hal_imu.h"
+#include "hal/hal_mag.h"
 #include "hal/hal_power.h"
+#include "hal/hal_storage.h"
 #include "log.h"
 #include "sport_status.h"
 

@@ -2,10 +2,10 @@
  * @file  hal.h
  * @brief Hardware Abstraction Layer -- platform-neutral init entry
  *
- * Module interfaces are declared in hal_clock.h, hal_gps.h and hal_power.h.
+ * Module interfaces are declared in the hal_*.h headers in this directory.
  * Each platform provides its own implementation of those modules:
- *   - PC simulator: hal/hal_clock.c, hal_gps.c, hal_power.c (simulated data)
- *   - board port:   its own implementations built on the BSP
+ *   - PC simulator: sim HAL (host time/storage, simulated GPS/IMU/MAG/power)
+ *   - board port:   main/hal_*.c built on the BSP
  *
  * Platform-specific display/input init is NOT here; on the PC simulator it
  * lives in hal_sdl.h, on the board it comes from the BSP.
@@ -17,7 +17,7 @@ extern "C" {
 #endif
 
 /**
- * @brief  Initialize all HAL modules (clock, GPS, power, ...)
+ * @brief  Initialize all HAL modules (clock, GPS, IMU, power, storage, ...)
  * @note   Call before app_init(). Each module's init may be a no-op when
  *         the corresponding hardware is absent.
  */

@@ -6,34 +6,46 @@
 #include "hal/hal_display.h"
 #include "resource_pool.h"
 
-#define COLOR_ORANGE            lv_color_hex(0xff931e)
-#define COLOR_INFO              lv_color_hex(0x999999)
-#define SPORT_INFO_WIDTH        159
-#define SPORT_INFO_ROUND_WIDTH  236
-#define SPORT_INFO_HEIGHT       66
-#define SPORT_INFO_ROUND_HEIGHT 86
-#define SPORT_INFO_EDGE_MARGIN  12
-#define MAP_SCALE               5000.0f
-#define TRACK_POINT_LIMIT       512
+#define COLOR_ORANGE                lv_color_hex(0xff931e)
+#define COLOR_INFO                  lv_color_hex(0x999999)
+#define SPORT_INFO_WIDTH            159
+#define SPORT_INFO_ROUND_WIDTH      160
+#define SPORT_INFO_HEIGHT           66
+#define SPORT_INFO_ROUND_HEIGHT     52
+#define SPORT_INFO_COLUMN_GAP_ROUND 10
+#define SPORT_INFO_COLUMN_GAP_RECT  12
+#define MAP_SCALE                   5000.0f
+#define TRACK_POINT_LIMIT           512
 
-static lv_obj_t *image_label_create(lv_obj_t *parent, const char *image_name, int32_t y_offset,
-                                    bool round)
+static lv_obj_t *transparent_cont_create(lv_obj_t *parent)
 {
+    lv_obj_t *cont = lv_obj_create(parent);
+    lv_obj_remove_style_all(cont);
+    lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(cont, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    return cont;
+}
+
+static lv_obj_t *image_label_create(lv_obj_t *parent, const char *image_name, bool round)
+{
+    lv_obj_t *row = transparent_cont_create(parent);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 5, 0);
+
     const lv_img_dsc_t *image = resource_pool_get_image(image_name);
-    if (image == NULL) {
-        return NULL;
+    if (image != NULL) {
+        lv_obj_t *image_obj = lv_img_create(row);
+        lv_img_set_src(image_obj, image);
+        lv_obj_set_style_image_recolor(image_obj, lv_color_black(), 0);
+        lv_obj_set_style_image_recolor_opa(image_obj, LV_OPA_COVER, 0);
     }
 
-    lv_obj_t *image_obj = lv_img_create(parent);
-    lv_img_set_src(image_obj, image);
-    lv_obj_align(image_obj, LV_ALIGN_TOP_MID, round ? 26 : 0, y_offset);
-
-    lv_obj_t *label = lv_label_create(parent);
+    lv_obj_t *label = lv_label_create(row);
     lv_obj_set_style_text_font(
         label, resource_pool_get_font(round ? "bahnschrift_18" : "bahnschrift_17"), 0);
-    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    lv_obj_set_style_text_color(label, lv_color_black(), 0);
     lv_label_set_text(label, "--");
-    lv_obj_align_to(label, image_obj, LV_ALIGN_OUT_RIGHT_MID, 5, 0);
     return label;
 }
 
@@ -78,18 +90,27 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
     lv_label_set_text(view->sport_info.label_info, "LOADING...");
     lv_obj_center(view->sport_info.label_info);
 
+    /*
+     * The map background is white, so the overlay is transparent and draws
+     * only black text/icons. Keeping it together in one flex row lets the
+     * speed+unit block, trip and time columns share the same vertical center.
+     */
     lv_obj_t *container = lv_obj_create(root);
     lv_obj_remove_style_all(container);
     lv_obj_clear_flag(container, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(container, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(container, LV_OPA_60, 0);
-    lv_obj_set_style_radius(container, 10, 0);
-    lv_obj_set_style_shadow_width(container, 10, 0);
-    lv_obj_set_style_shadow_color(container, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(container, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_all(container, 0, 0);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(
+        container, display.is_round ? SPORT_INFO_COLUMN_GAP_ROUND : SPORT_INFO_COLUMN_GAP_RECT, 0);
 
     if (display.is_round) {
+        /* Keep the info strip below the square map viewport so it covers no map area. */
+        const int32_t bezel = (display.height - display.safe_height) / 2;
         const int32_t bottom_margin =
-            (display.height - display.safe_height) / 2 + SPORT_INFO_EDGE_MARGIN;
+            bezel > SPORT_INFO_ROUND_HEIGHT ? bezel - SPORT_INFO_ROUND_HEIGHT : 0;
         lv_obj_set_size(container, SPORT_INFO_ROUND_WIDTH, SPORT_INFO_ROUND_HEIGHT);
         lv_obj_align(container, LV_ALIGN_BOTTOM_MID, 0, -bottom_margin);
     } else {
@@ -100,26 +121,34 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
 
     const bool round = display.is_round != 0;
 
-    view->sport_info.label_speed = lv_label_create(container);
+    lv_obj_t *speed_col = transparent_cont_create(container);
+    lv_obj_set_flex_flow(speed_col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(speed_col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(speed_col, 1, 0);
+
+    view->sport_info.label_speed = lv_label_create(speed_col);
     lv_obj_set_style_text_font(view->sport_info.label_speed,
                                resource_pool_get_font(round ? "bahnschrift_44" : "bahnschrift_32"),
                                0);
-    lv_obj_set_style_text_color(view->sport_info.label_speed, lv_color_white(), 0);
+    lv_obj_set_style_text_color(view->sport_info.label_speed, lv_color_black(), 0);
     lv_label_set_text(view->sport_info.label_speed, "00");
-    lv_obj_align(view->sport_info.label_speed, LV_ALIGN_LEFT_MID, round ? 24 : 20,
-                 round ? -18 : -10);
 
-    view->sport_info.label_unit = lv_label_create(container);
+    view->sport_info.label_unit = lv_label_create(speed_col);
     lv_obj_set_style_text_font(view->sport_info.label_unit,
                                resource_pool_get_font(round ? "bahnschrift_18" : "bahnschrift_13"),
                                0);
-    lv_obj_set_style_text_color(view->sport_info.label_unit, lv_color_white(), 0);
+    lv_obj_set_style_text_color(view->sport_info.label_unit, lv_color_black(), 0);
     lv_label_set_text(view->sport_info.label_unit, "km/h");
-    lv_obj_align_to(view->sport_info.label_unit, view->sport_info.label_speed,
-                    LV_ALIGN_OUT_BOTTOM_MID, 0, 3);
 
-    view->sport_info.label_trip = image_label_create(container, "trip", round ? 14 : 10, round);
-    view->sport_info.label_time = image_label_create(container, "alarm", round ? 40 : 30, round);
+    lv_obj_t *detail_col = transparent_cont_create(container);
+    lv_obj_set_flex_flow(detail_col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(detail_col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(detail_col, 4, 0);
+
+    view->sport_info.label_trip = image_label_create(detail_col, "trip", round);
+    view->sport_info.label_time = image_label_create(detail_col, "alarm", round);
 }
 
 void livemap_view_set_position(livemap_view_t *view, double latitude, double longitude,

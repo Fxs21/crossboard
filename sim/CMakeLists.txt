@@ -20,7 +20,10 @@ set(SIM_SRCS
     main.c
     hal/hal_clock.c
     hal/hal_gps.c
+    hal/hal_imu.c
+    hal/hal_mag.c
     hal/hal_power.c
+    hal/hal_storage.c
     hal/hal_display.c
     hal/hal_sdl.c
 )

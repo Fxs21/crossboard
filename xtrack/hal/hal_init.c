@@ -14,12 +14,18 @@
 #include "hal.h"
 #include "hal_clock.h"
 #include "hal_gps.h"
+#include "hal_imu.h"
+#include "hal_mag.h"
 #include "hal_power.h"
+#include "hal_storage.h"
 
 void hal_init(void)
 {
     hal_clock_init();
     hal_gps_init();
+    hal_imu_init();
+    hal_mag_init();
+    hal_storage_init();
     /* Power uses system time, no special init needed */
     /* Add new HAL modules here, in dependency order */
 }

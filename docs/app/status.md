@@ -7,7 +7,7 @@
 - 并入本仓库 (subtree 保留完整历史), 布局定案: `xtrack/` (App 层) + `sim/` (PC 后端) + `main/` (板侧后端);`components/` 只保留 `bsp` 和 `shell`.
 - PC 模拟器可编可跑: LVGL 9.5.0 (submodule `85aa60d`) + SDL2,默认 466x466 圆屏;`SIM_WIDTH` / `SIM_HEIGHT` / `SIM_ROUND` 可切到 480x320 或 320x240 矩形面板.
 - root 工程 `idf.py build` 通过: App 层以 IDF 组件 `xtrack` 编入.
-- AuraS3 板侧接入: `main/` 通过 `bsp_ui_open()` / `bsp_ui_process()` 运行 xtrack;板侧 HAL 提供 display 几何, RTC, 完整的 PMU 电池/充电/VBUS/系统电压/PMU 温度状态和 GPS 无效 stub. 已烧录到 AuraS3, 串口日志确认启动页切换到表盘页, 未出现初始化错误.
+- AuraS3 板侧接入: `main/` 通过 `bsp_ui_open()` / `bsp_ui_process()` 运行 xtrack;板侧 HAL 提供 display 几何, RTC, 完整的 PMU 电池/充电/VBUS/系统电压/PMU 温度状态, IMU 采样和 SD 卡信息, GPS 为无效 stub. 已烧录到 AuraS3, 串口日志确认 QMI8658 初始化, SD 挂载到 `/sdcard`, 启动页切换到表盘页, 未出现初始化错误.
 - 显示对齐上游 X-Track:引入与上游同源的 `bahnschrift_13/17/32/65` 和 `agencyb_36` 字库;表盘,启动页,地图页和系统信息页的图标,字体,配色,数据格式和入场动画与上游一致;`SportStatus` 节点统一计算速度,平均速度,里程,时间和卡路里,表盘/地图/系统信息页共用同一份数据.
 - AuraS3 466x466 圆屏布局:表盘,系统信息,地图和状态栏按 `hal_display_info_t.safe_width/safe_height` 布局;系统信息页在安全区内滚动;模拟器启用圆屏遮罩,检查可见叶子对象的边界不超出圆形区域.
 - 模拟器验证通道:`sim/main.c` 支持 `SIM_SHOT=/path.ppm` + `SIM_SHOT_DELAY=<ms>` 导出一帧并打印圆屏内容检查结果,`SIM_FPS=1` 打印 LVGL 实际渲染帧间隔和渲染耗时,`SIM_PERF=1` 显示 LVGL 性能/内存监视器.
@@ -15,11 +15,14 @@
 - GPS 数据链和计算验证: `dp_gps.c` 只从 `hal_gps_get_info()` 取数;模拟器默认生成圆轨迹,`SIM_GPS_FILE=<csv 或 gpx>` 可回放固定数据;`sport_status_calc` 抽为纯计算. `tests/sport_status/run.sh` 跑主机单测,上游 TinyGPS++/`DP_SportStatus` 公式对账(逐字段一致)和 `SIM_REPLAY_OUT` 回放断言(含信号中断和 GPX).
 - App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 14/16/32/48,`sim/lv_conf.h` 对应开启);应用私有字库随源码编译,不依赖 LVGL Kconfig.
 - GPS 纯组件: 新增流式 NMEA 解析 (`nmea_parser`), 有效性/卫星状态过滤 (`gps_filter`) 和在线轨迹简化 (`track_simplifier`);三者均有独立主机单测, 用 `tests/run_all.sh` 运行.
-- 电源详情: Power HAL 增加有效标志, 电池/VBUS 存在标志, 电源状态, 充电阶段, 电量/电池电压/系统电压/VBUS 电压和 PMU 温度; Aura 从 BSP PMU 读取. SystemInfos 的 Battery 卡片显示 7 行详情, StatusBar 在数据无效或无电池时显示 `--`; 模拟器新增 `SIM_POWER_MODE` 固定场景.
+- 电源详情: Power HAL 增加有效标志, 电池/VBUS 存在标志, 电源状态, 充电阶段, 电量/电池电压/系统电压/VBUS 电压和 PMU 温度; Aura 从 BSP PMU 读取. SystemInfos 的 Battery 卡片显示 7 行详情, StatusBar 在数据无效或无电池时显示 `--`; 模拟器新增 `SIM_POWER_MODE` 固定场景, 默认运行充放电循环.
+- SystemInfos 真实数据: RTC 有效标志来自 BSP RTC OS flag, IMU 从 QMI8658 读取真实加速度/角速度, Storage 从 SD 卡挂载状态/容量/剩余空间/类型读取; MAG 没有硬件显示 `N/A`; SystemInfos 各卡片数据缺失统一显示 `N/A`, 不再使用随机数或占位数据. 模拟器默认提供 IMU/MAG/电池假数据用于 UI 验证, 可通过对应 `SIM_*_MODE=invalid` 切回无数据, 存储显示主机根文件系统.
+- 修复板侧浮点显示: 板侧 LVGL 使用内置 `sprintf` 且未启用 `LV_USE_FLOAT`, `lv_label_set_text_fmt` 的 `%f` 会输出字面 `f`; 表盘和地图页改为用 C 标准库 `snprintf` 格式化浮点文本后再设置 label.
+- 地图页状态栏使用 `STATUS_BAR_STYLE_LIGHT` (透明底黑字/黑色图标), 移除状态栏样式过渡动画; 地图底部信息改为透明紧凑布局, 速度块和里程/时间块上下居中, 放在圆屏地图安全区下方.
 
 ## 已知限制
 
-- 板侧只接入了 AuraS3: 显示, RTC, PMU 电源/电池状态已接 BSP; DoerS3 尚未接入和验证. AuraS3 的 GNSS HAL 返回无定位, 触摸点击和真机观感待人工确认. PMU 温度是 AXP2101 芯片温度, 不是电池温度; 电池 NTC 未读取.
+- 板侧只接入了 AuraS3: 显示, RTC, IMU, PMU 电源/电池状态和 SD 卡已接 BSP; DoerS3 尚未接入和验证. AuraS3 的 GNSS HAL 返回无定位, 触摸点击和真机观感待人工确认. PMU 温度是 AXP2101 芯片温度, 不是电池温度; 电池 NTC 未读取. 当前 BSP 驱动没有提供 QMI8658 步数计数, IMU 的 Step 行显示 `N/A`.
 - 板侧 GNSS 尚未接入: AuraS3 没有 GNSS 硬件, `main/hal_gps.c` 返回无定位; DoerS3 的真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
 - 三个 GPS 纯组件尚未接入现有 `dp_gps.c` 和 `livemap` 页面: 目前只提供模块和测试, 页面轨迹仍是原来的相对像素折线.
 - 计算对齐上游 X-Track: 球面距离公式(地球半径 6371009 m, 度数转弧度常量与上游 ArduinoAPI 相同), 时间/距离/卡路里累计顺序也一致. 体重固定 65 kg; `total` 与 `single` 在同一次运行中同步累加, 没有上游的掉电存储和复位.

@@ -4,5 +4,6 @@ build/
 managed_components
 .codex
 tmp/
+map/
 sdkconfig
 examples/*/dependencies.lock
