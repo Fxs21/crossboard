@@ -10,8 +10,8 @@ typedef struct {
     const void *ptr;
 } resource_entry_t;
 
-#define IMG_ENTRY(name)     {#name, &name}
-#define FONT_ENTRY(name)    {#name, &font_##name}
+#define IMG_ENTRY(name)  {#name, &name}
+#define FONT_ENTRY(name) {#name, &font_##name}
 
 static const resource_entry_t s_images[] = {
     IMG_ENTRY(alarm),
@@ -43,14 +43,18 @@ static const resource_entry_t s_images[] = {
 static const resource_entry_t s_fonts[] = {
     FONT_ENTRY(bahnschrift_13),
     FONT_ENTRY(bahnschrift_17),
+    FONT_ENTRY(bahnschrift_18),
+    FONT_ENTRY(bahnschrift_22),
     FONT_ENTRY(bahnschrift_32),
+    FONT_ENTRY(bahnschrift_44),
     FONT_ENTRY(bahnschrift_65),
+    FONT_ENTRY(bahnschrift_90),
     FONT_ENTRY(agencyb_36),
+    FONT_ENTRY(agencyb_50),
     {NULL, NULL},
 };
 
-static const resource_entry_t *find_entry(const resource_entry_t *table,
-                                          const char *name)
+static const resource_entry_t *find_entry(const resource_entry_t *table, const char *name)
 {
     if (name == NULL) {
         return NULL;

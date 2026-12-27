@@ -1,5 +1,6 @@
 #include "status_bar.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,8 +17,9 @@
 #define BATT_USAGE_H_OFFSET 6
 #define BATT_USAGE_W_OFFSET 4
 
-#define ROUND_BAR_WIDTH 200
-#define ROUND_BAR_Y     30
+#define ROUND_BAR_WIDTH  240
+#define ROUND_BAR_HEIGHT 30
+#define ROUND_BAR_Y      34
 
 typedef struct status_bar_ctx_t status_bar_ctx_t;
 
@@ -101,23 +103,35 @@ static void batt_charging_anim_start(lv_obj_t *obj)
 
 static void refresh_battery(void)
 {
-    lv_label_set_text_fmt(s_ctx.label_batt, "%d", s_ctx.power.percentage);
+    const bool usable = s_ctx.power.valid && s_ctx.power.battery_present &&
+                        s_ctx.power.percent >= 0 && s_ctx.power.percent <= 100;
+    const bool charging = usable && s_ctx.power.power_state == HAL_POWER_STATE_CHARGING &&
+                          s_ctx.power.charge_state != HAL_POWER_CHARGE_DONE;
+    int32_t percent = usable ? s_ctx.power.percent : 0;
 
-    const lv_coord_t height =
-        lv_map(s_ctx.power.percentage, 0, 100, 0,
-               lv_obj_get_style_height(s_ctx.img_batt, 0) - BATT_USAGE_H_OFFSET);
-    lv_obj_set_height(s_ctx.obj_usage, height);
+    if (usable) {
+        lv_label_set_text_fmt(s_ctx.label_batt, "%d", (int)percent);
+    } else {
+        lv_label_set_text(s_ctx.label_batt, "--");
+    }
 
-    if (s_ctx.power.is_charging) {
+    if (charging) {
         if (!s_ctx.is_charging_anim_active) {
             s_ctx.is_charging_anim_active = true;
             batt_charging_anim_start(s_ctx.obj_usage);
         }
-    } else if (s_ctx.is_charging_anim_active) {
+        return;
+    }
+
+    if (s_ctx.is_charging_anim_active) {
         lv_anim_delete(s_ctx.obj_usage, NULL);
         batt_usage_set_opa(s_ctx.obj_usage, LV_OPA_COVER);
         s_ctx.is_charging_anim_active = false;
     }
+
+    const lv_coord_t height = lv_map(
+        percent, 0, 100, 0, lv_obj_get_style_height(s_ctx.img_batt, 0) - BATT_USAGE_H_OFFSET);
+    lv_obj_set_height(s_ctx.obj_usage, height);
 }
 
 static void refresh_display(void)
@@ -215,7 +229,7 @@ static int on_data_event(account_t *account, account_event_param_t *param)
     }
 }
 
-static void styles_init(lv_style_t *label_style)
+static void styles_init(lv_style_t *label_style, bool round)
 {
     lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_TRANSP, LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(s_ctx.cont, lv_color_hex(0x333333), LV_STATE_DEFAULT);
@@ -232,7 +246,8 @@ static void styles_init(lv_style_t *label_style)
 
     lv_style_init(label_style);
     lv_style_set_text_color(label_style, lv_color_white());
-    lv_style_set_text_font(label_style, resource_pool_get_font("bahnschrift_17"));
+    lv_style_set_text_font(label_style,
+                           resource_pool_get_font(round ? "bahnschrift_22" : "bahnschrift_17"));
 }
 
 static void sd_image_init(void)
@@ -249,13 +264,13 @@ static void sd_image_init(void)
     lv_obj_set_style_transition(s_ctx.img_sd, &transition, LV_STATE_DEFAULT);
 }
 
-static void battery_init(lv_style_t *label_style)
+static void battery_init(lv_style_t *label_style, bool round)
 {
     const lv_img_dsc_t *battery_image = resource_pool_get_image("battery");
 
     s_ctx.img_batt = lv_img_create(s_ctx.cont);
     lv_img_set_src(s_ctx.img_batt, battery_image);
-    lv_obj_align(s_ctx.img_batt, LV_ALIGN_RIGHT_MID, -35, 0);
+    lv_obj_align(s_ctx.img_batt, LV_ALIGN_RIGHT_MID, round ? -45 : -35, 0);
     if (battery_image != NULL) {
         lv_obj_set_size(s_ctx.img_batt, battery_image->header.w, battery_image->header.h);
     }
@@ -269,11 +284,12 @@ static void battery_init(lv_style_t *label_style)
                     battery_image != NULL ? battery_image->header.w - BATT_USAGE_W_OFFSET : 10,
                     battery_image != NULL ? battery_image->header.h - BATT_USAGE_H_OFFSET : 10);
     lv_obj_align(s_ctx.obj_usage, LV_ALIGN_BOTTOM_MID, 0, -2);
+    lv_obj_set_height(s_ctx.obj_usage, 0);
 
     s_ctx.label_batt = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_batt, label_style, 0);
     lv_obj_align_to(s_ctx.label_batt, s_ctx.img_batt, LV_ALIGN_OUT_RIGHT_MID, 5, 0);
-    lv_label_set_text(s_ctx.label_batt, "100");
+    lv_label_set_text(s_ctx.label_batt, "--");
 }
 
 void status_bar_init(data_center_t *dc)
@@ -297,10 +313,10 @@ void status_bar_init(data_center_t *dc)
     s_ctx.cont = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_ctx.cont);
     if (display.is_round) {
-        lv_obj_set_size(s_ctx.cont, ROUND_BAR_WIDTH, BAR_HEIGHT);
+        lv_obj_set_size(s_ctx.cont, ROUND_BAR_WIDTH, ROUND_BAR_HEIGHT);
         lv_obj_align(s_ctx.cont, LV_ALIGN_TOP_MID, 0, ROUND_BAR_Y);
         s_ctx.shown_y  = ROUND_BAR_Y;
-        s_ctx.hidden_y = -BAR_HEIGHT;
+        s_ctx.hidden_y = -ROUND_BAR_HEIGHT;
     } else {
         lv_obj_set_size(s_ctx.cont, LV_HOR_RES, BAR_HEIGHT);
         lv_obj_set_pos(s_ctx.cont, 0, -BAR_HEIGHT);
@@ -309,11 +325,11 @@ void status_bar_init(data_center_t *dc)
     }
 
     static lv_style_t label_style;
-    styles_init(&label_style);
+    styles_init(&label_style, display.is_round != 0);
 
     s_ctx.img_sat = lv_img_create(s_ctx.cont);
     lv_img_set_src(s_ctx.img_sat, resource_pool_get_image("satellite"));
-    lv_obj_align(s_ctx.img_sat, LV_ALIGN_LEFT_MID, 14, 0);
+    lv_obj_align(s_ctx.img_sat, LV_ALIGN_LEFT_MID, display.is_round ? 22 : 14, 0);
 
     s_ctx.label_sat = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_sat, &label_style, 0);
@@ -327,7 +343,7 @@ void status_bar_init(data_center_t *dc)
     lv_label_set_text(s_ctx.label_clock, "00:00");
     lv_obj_center(s_ctx.label_clock);
 
-    battery_init(&label_style);
+    battery_init(&label_style, display.is_round != 0);
 
     lv_obj_clear_state(s_ctx.cont, LV_STATE_USER_1);
     lv_obj_add_flag(s_ctx.cont, LV_OBJ_FLAG_HIDDEN);

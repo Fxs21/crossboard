@@ -29,9 +29,34 @@ PC 模拟器:
 
 ```sh
 git submodule update --init --depth 1   # 首次
+export CPATH=$HOME/.local/sdl2-dev/usr/include          # 本机 SDL2
+export LIBRARY_PATH=$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu
 cmake -S sim -B sim/build -G Ninja
 cmake --build sim/build
 ./sim/build/lvgl-sim                    # 需要图形环境 (WSLg 可用)
 ```
+
+默认运行的是我们版本的 AuraS3 466x466 圆屏模拟器. 常用参数:
+
+```sh
+# 矩形 480x320 视图
+SIM_WIDTH=480 SIM_HEIGHT=320 SIM_ROUND=0 ./sim/build/lvgl-sim
+
+# 固定电池状态 (charging | done | discharging | no_battery | invalid)
+SIM_POWER_MODE=charging ./sim/build/lvgl-sim
+
+# 生成截图后退出, 同时检查圆屏内容是否越界
+SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=6500 ./sim/build/lvgl-sim
+```
+
+原版 X-Track 模拟器不在本仓库中, 上游源码在 `https://github.com/FASTSHIFT/X-TRACK`, 对应 `Software/X-Track/LinuxSDL2` 目录:
+
+```sh
+cd Software/X-Track/LinuxSDL2
+make -j
+./xtrack
+```
+
+上游 LinuxSDL2 模拟器默认 480x320; 它从相对路径读取地图和保存数据, 因此需要从该目录运行, 并准备 `../../../` 下的地图/系统数据文件.
 
 板级示例的构建,烧录和换板方式见 `examples/README.md`;验证和提交前检查规则见 `AGENTS.md` §6.

@@ -27,7 +27,7 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
 | `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_power.c`, `hal_display.c` (模拟数据,CSV/GPX 回放与显示几何), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, 电量/充电状态, GNSS 为无定位 stub |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, PMU 电源/电池状态, GNSS 为无定位 stub |
 
 ## 3. 平台边界
 
@@ -66,6 +66,14 @@ App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`,
 - `nmea_parser.*`: 流式解析原始字节, 支持任意两字母 talker 的 RMC/GGA, 校验和与字段合法性检查, 更新 `hal_gps_info_t`.
 - `gps_filter.*`: 只做有效性/卫星数状态分类 (`NO_FIX` / `UNSTABLE` / `FIXED`), 不做位置或速度平滑.
 - `track_simplifier.*`: 在线折线简化, 首点保留、共线点丢弃、偏移超阈值或方向反转时输出锚点, 输出缓冲区由调用方提供.
+
+### 圆屏字体与布局
+
+466x466 圆屏使用单独的字号档 (`bahnschrift_18/22/44/90` 和 `agencyb_50`), 矩形屏保留上游 480x320 的字号 (`bahnschrift_13/17/32/65`, `agencyb_36`). 表盘的速度面板在圆屏上采用整体居中的弹性布局, 避免文字只按顶部偏移导致纵向偏心. 新字号由 `xtrack/assets/*.ttf` 经 `lv_font_conv` 生成, 输出在 `xtrack/resource/font/`, 通过 `resource_pool` 取用.
+
+### 电源数据
+
+`hal_power_info_t` 用 `valid`, `battery_present`, `usb_present`, `power_state`, `charge_state` 和带 -1 哨兵的电量/电压字段描述 PMU 状态; PMU 温度是芯片温度, 不是电池温度. AuraS3 的 `main/hal_power.c` 映射 `bsp_pmu_status_t`, 没有 PMU 的板保持 `valid=0`. 模拟器 `sim/hal/hal_power.c` 默认循环充放电, `SIM_POWER_MODE=<charging|done|discharging|no_battery|invalid>` 可固定场景. SystemInfos 的 Battery 卡片显示 Power/Stage/Usage/Voltage/USB/System/PMU Temp 七行, StatusBar 在没有有效电池数据时显示 `--`.
 
 ### LVGL 版本纪律
 

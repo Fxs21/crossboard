@@ -16,7 +16,7 @@
  *  Board builds use Kconfig and are unaffected. */
 #define LV_USE_STDLIB_MALLOC    LV_STDLIB_CLIB
 
-#define LV_DEF_REFR_PERIOD 16  /* 1000/16 = 62.5 fps (default 33) */
+#define LV_DEF_REFR_PERIOD 20  /* 1000/20 = 50 fps (default 33) */
 
 #define LV_USE_LOG 1
 #if LV_USE_LOG

@@ -22,10 +22,11 @@
 #include "hal/hal_display.h"
 #include "resource_pool.h"
 
-#define ITEM_HEIGHT_MIN  100
-#define CARD_WIDTH_RECT  220
-#define SIDE_WIDTH_FOCUS 70
-#define COLOR_ORANGE     lv_color_hex(0xff931e)
+#define ITEM_HEIGHT_MIN        100
+#define CARD_WIDTH_RECT        220
+#define SIDE_WIDTH_FOCUS       70
+#define SIDE_WIDTH_FOCUS_ROUND 96
+#define COLOR_ORANGE           lv_color_hex(0xff931e)
 
 typedef struct {
     lv_style_t icon;
@@ -33,11 +34,13 @@ typedef struct {
     lv_style_t info;
     lv_style_t data;
     bool inited;
+    bool round;
 } system_infos_style_t;
 
 static system_infos_style_t s_style;
 static int32_t s_card_width;
 static int32_t s_icon_width;
+static int32_t s_focus_width;
 static bool s_is_round;
 
 static void anim_set_width(void *var, int32_t value)
@@ -45,17 +48,19 @@ static void anim_set_width(void *var, int32_t value)
     lv_obj_set_width((lv_obj_t *)var, value);
 }
 
-static void style_init(void)
+static void style_init(bool round)
 {
-    if (s_style.inited) {
+    if (s_style.inited && s_style.round == round) {
         return;
     }
     s_style.inited = true;
+    s_style.round  = round;
 
     lv_style_init(&s_style.icon);
     lv_style_set_bg_color(&s_style.icon, lv_color_black());
     lv_style_set_bg_opa(&s_style.icon, LV_OPA_COVER);
-    lv_style_set_text_font(&s_style.icon, resource_pool_get_font("bahnschrift_17"));
+    lv_style_set_text_font(&s_style.icon,
+                           resource_pool_get_font(round ? "bahnschrift_22" : "bahnschrift_17"));
     lv_style_set_text_color(&s_style.icon, lv_color_white());
 
     lv_style_init(&s_style.focus);
@@ -64,11 +69,13 @@ static void style_init(void)
     lv_style_set_border_color(&s_style.focus, COLOR_ORANGE);
 
     lv_style_init(&s_style.info);
-    lv_style_set_text_font(&s_style.info, resource_pool_get_font("bahnschrift_13"));
+    lv_style_set_text_font(&s_style.info,
+                           resource_pool_get_font(round ? "bahnschrift_18" : "bahnschrift_13"));
     lv_style_set_text_color(&s_style.info, lv_color_hex(0x999999));
 
     lv_style_init(&s_style.data);
-    lv_style_set_text_font(&s_style.data, resource_pool_get_font("bahnschrift_13"));
+    lv_style_set_text_font(&s_style.data,
+                           resource_pool_get_font(round ? "bahnschrift_18" : "bahnschrift_13"));
     lv_style_set_text_color(&s_style.data, lv_color_white());
 }
 
@@ -86,7 +93,7 @@ static void on_icon_focus_event(lv_event_t *e)
         lv_anim_init(&a);
         lv_anim_set_var(&a, icon);
         lv_anim_set_exec_cb(&a, anim_set_width);
-        lv_anim_set_values(&a, lv_obj_get_width(icon), SIDE_WIDTH_FOCUS);
+        lv_anim_set_values(&a, lv_obj_get_width(icon), s_focus_width);
         lv_anim_set_time(&a, 200);
         lv_anim_set_path_cb(&a, lv_anim_path_overshoot);
         lv_anim_start(&a);
@@ -152,7 +159,7 @@ static void item_create(system_infos_item_t *item, lv_obj_t *parent, const char 
     lv_obj_enable_style_refresh(false);
     lv_label_set_text(lbl, info_text);
     lv_obj_add_style(lbl, &s_style.info, 0);
-    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, SIDE_WIDTH_FOCUS + 5, 0);
+    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, s_focus_width + 5, 0);
     item->label_info = lbl;
 
     /* Data labels */
@@ -160,7 +167,11 @@ static void item_create(system_infos_item_t *item, lv_obj_t *parent, const char 
     lv_obj_enable_style_refresh(false);
     lv_label_set_text(lbl, "--");
     lv_obj_add_style(lbl, &s_style.data, 0);
-    lv_obj_align(lbl, LV_ALIGN_CENTER, 60, 0);
+    if (s_is_round) {
+        lv_obj_align(lbl, LV_ALIGN_RIGHT_MID, -8, 0);
+    } else {
+        lv_obj_align(lbl, LV_ALIGN_CENTER, 60, 0);
+    }
     item->label_data = lbl;
 
     lv_obj_move_foreground(icon);
@@ -207,17 +218,18 @@ void system_infos_view_group_deinit(system_infos_view_t *view, lv_group_t *g)
 
 void system_infos_view_create(system_infos_view_t *view, lv_obj_t *root)
 {
-    style_init();
-
     hal_display_info_t display;
     hal_display_get_info(&display);
-    view->root   = root;
-    s_is_round   = display.is_round != 0;
+    view->root = root;
+    s_is_round = display.is_round != 0;
+    style_init(s_is_round);
+
     s_card_width = s_is_round ? display.safe_width : CARD_WIDTH_RECT;
     if (s_card_width == 0) {
         s_card_width = CARD_WIDTH_RECT;
     }
-    s_icon_width = s_card_width;
+    s_icon_width  = s_card_width;
+    s_focus_width = s_is_round ? SIDE_WIDTH_FOCUS_ROUND : SIDE_WIDTH_FOCUS;
 
     lv_obj_t *viewport      = root;
     int32_t viewport_height = LV_VER_RES;
@@ -240,7 +252,8 @@ void system_infos_view_create(system_infos_view_t *view, lv_obj_t *root)
     item_create(&view->mag, viewport, "MAG", "compass", "Compass\nX\nY\nZ");
     item_create(&view->imu, viewport, "IMU", "gyroscope", "Step\nAx\nAy\nAz\nGx\nGy\nGz");
     item_create(&view->rtc, viewport, "RTC", "time_info", "Date\nTime");
-    item_create(&view->battery, viewport, "Battery", "battery_info", "Usage\nVoltage\nStatus");
+    item_create(&view->battery, viewport, "Battery", "battery_info",
+                "Power\nStage\nUsage\nVoltage\nUSB\nSystem\nPMU Temp");
     item_create(&view->storage, viewport, "Storage", "storage", "Status\nSize\nType\nVersion");
     item_create(&view->system, viewport, "System", "system_info",
                 "Firmware\nAuthor\nLVGL\nSysTick\nCompiler\n\nBuild\n");

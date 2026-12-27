@@ -1,5 +1,6 @@
 #include "dialplate_view.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 #include "hal/hal_display.h"
@@ -21,13 +22,15 @@
 #define BUTTON_ROW_HEIGHT 40
 
 /* Round panel geometry, designed for the 466 x 466 AuraS3 display. */
-#define ROUND_PANEL_WIDTH  310
-#define ROUND_PANEL_HEIGHT 150
-#define ROUND_PANEL_TOP    72
-#define ROUND_INFO_WIDTH   380
-#define ROUND_INFO_HEIGHT  58
-#define ROUND_INFO_TOP     244
-#define ROUND_BUTTON_TOP   334
+#define ROUND_PANEL_WIDTH     310
+#define ROUND_PANEL_HEIGHT    156
+#define ROUND_PANEL_TOP       76
+#define ROUND_INFO_WIDTH      444
+#define ROUND_INFO_HEIGHT     58
+#define ROUND_INFO_TOP        244
+#define ROUND_BUTTON_TOP      334
+#define ROUND_SUB_INFO_WIDTH  104
+#define ROUND_SUB_INFO_HEIGHT 52
 
 static const lv_font_t *get_font(const char *name)
 {
@@ -50,23 +53,29 @@ static void anim_set_opa(void *var, int32_t value)
     lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)value, 0);
 }
 
-static void sub_info_create(lv_obj_t *parent, dialplate_sub_info_t *info, const char *unit_text)
+static void sub_info_create(lv_obj_t *parent, dialplate_sub_info_t *info, const char *unit_text,
+                            bool round)
 {
+    const int32_t width  = round ? ROUND_SUB_INFO_WIDTH : SUB_INFO_WIDTH;
+    const int32_t height = round ? ROUND_SUB_INFO_HEIGHT : SUB_INFO_HEIGHT;
+
     info->cont = lv_obj_create(parent);
     lv_obj_remove_style_all(info->cont);
-    lv_obj_set_size(info->cont, SUB_INFO_WIDTH, SUB_INFO_HEIGHT);
+    lv_obj_set_size(info->cont, width, height);
     lv_obj_clear_flag(info->cont, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(info->cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(info->cont, LV_FLEX_ALIGN_SPACE_AROUND, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
     info->label_value = lv_label_create(info->cont);
-    lv_obj_set_style_text_font(info->label_value, get_font("bahnschrift_17"), 0);
+    lv_obj_set_style_text_font(info->label_value,
+                               get_font(round ? "bahnschrift_22" : "bahnschrift_17"), 0);
     lv_obj_set_style_text_color(info->label_value, lv_color_white(), 0);
     lv_label_set_text(info->label_value, "00");
 
     info->label_unit = lv_label_create(info->cont);
-    lv_obj_set_style_text_font(info->label_unit, get_font("bahnschrift_13"), 0);
+    lv_obj_set_style_text_font(info->label_unit,
+                               get_font(round ? "bahnschrift_18" : "bahnschrift_13"), 0);
     lv_obj_set_style_text_color(info->label_unit, COLOR_UNIT, 0);
     lv_label_set_text(info->label_unit, unit_text);
 }
@@ -102,16 +111,16 @@ static lv_obj_t *button_create(lv_obj_t *parent, const char *image_name, int32_t
     return button;
 }
 
-static void sub_info_grp_create(lv_obj_t *parent, dialplate_view_t *view)
+static void sub_info_grp_create(lv_obj_t *parent, dialplate_view_t *view, bool round)
 {
     static const char *units[4] = {"AVG", "Time", "Trip", "Calorie"};
     for (int i = 0; i < 4; i++) {
-        sub_info_create(parent, &view->bottom_info.grp[i], units[i]);
+        sub_info_create(parent, &view->bottom_info.grp[i], units[i], round);
     }
 }
 
 static void top_info_create(lv_obj_t *root, dialplate_view_t *view, int32_t width, int32_t height,
-                            int32_t speed_y)
+                            int32_t speed_y, bool round)
 {
     lv_obj_t *cont = lv_obj_create(root);
     lv_obj_remove_style_all(cont);
@@ -122,17 +131,27 @@ static void top_info_create(lv_obj_t *root, dialplate_view_t *view, int32_t widt
     view->top_info.cont = cont;
 
     view->top_info.label_speed = lv_label_create(cont);
-    lv_obj_set_style_text_font(view->top_info.label_speed, get_font("bahnschrift_65"), 0);
+    lv_obj_set_style_text_font(view->top_info.label_speed,
+                               get_font(round ? "bahnschrift_90" : "bahnschrift_65"), 0);
     lv_obj_set_style_text_color(view->top_info.label_speed, lv_color_white(), 0);
     lv_label_set_text(view->top_info.label_speed, "00");
-    lv_obj_align(view->top_info.label_speed, LV_ALIGN_TOP_MID, 0, speed_y);
 
     view->top_info.label_unit = lv_label_create(cont);
-    lv_obj_set_style_text_font(view->top_info.label_unit, get_font("bahnschrift_17"), 0);
+    lv_obj_set_style_text_font(view->top_info.label_unit,
+                               get_font(round ? "bahnschrift_22" : "bahnschrift_17"), 0);
     lv_obj_set_style_text_color(view->top_info.label_unit, lv_color_white(), 0);
     lv_label_set_text(view->top_info.label_unit, "km/h");
-    lv_obj_align_to(view->top_info.label_unit, view->top_info.label_speed, LV_ALIGN_OUT_BOTTOM_MID,
-                    0, 8);
+
+    if (round) {
+        lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(cont, 2, 0);
+    } else {
+        lv_obj_align(view->top_info.label_speed, LV_ALIGN_TOP_MID, 0, speed_y);
+        lv_obj_align_to(view->top_info.label_unit, view->top_info.label_speed,
+                        LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
+    }
 }
 
 static void button_row_create(lv_obj_t *root, dialplate_view_t *view, int32_t width, int32_t top)
@@ -158,9 +177,9 @@ static void dialplate_view_create_rect(dialplate_view_t *view, lv_obj_t *root)
     lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     view->bottom_info.cont = cont;
-    sub_info_grp_create(cont, view);
+    sub_info_grp_create(cont, view, false);
 
-    top_info_create(root, view, LV_HOR_RES, 142, 63);
+    top_info_create(root, view, LV_HOR_RES, 142, 63, false);
     lv_obj_set_y(view->top_info.cont, -36);
 
     button_row_create(root, view, LV_HOR_RES, 106 + 90);
@@ -176,9 +195,9 @@ static void dialplate_view_create_round(dialplate_view_t *view, lv_obj_t *root)
     lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     view->bottom_info.cont = cont;
-    sub_info_grp_create(cont, view);
+    sub_info_grp_create(cont, view, true);
 
-    top_info_create(root, view, ROUND_PANEL_WIDTH, ROUND_PANEL_HEIGHT, 18);
+    top_info_create(root, view, ROUND_PANEL_WIDTH, ROUND_PANEL_HEIGHT, 0, true);
     lv_obj_align(view->top_info.cont, LV_ALIGN_TOP_MID, 0, ROUND_PANEL_TOP);
 
     button_row_create(root, view, ROUND_INFO_WIDTH, ROUND_BUTTON_TOP);

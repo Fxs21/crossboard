@@ -52,6 +52,101 @@ static void on_root_click(lv_event_t *event)
     pm_pop(page->base.manager);
 }
 
+static const char *power_state_text(const hal_power_info_t *power)
+{
+    if (!power->valid || !power->battery_present) {
+        return power->valid ? "NO BATTERY" : "--";
+    }
+    switch (power->power_state) {
+    case HAL_POWER_STATE_STANDBY:
+        return "STANDBY";
+    case HAL_POWER_STATE_CHARGING:
+        return "CHARGING";
+    case HAL_POWER_STATE_DISCHARGING:
+        return "DISCHARGING";
+    default:
+        return "--";
+    }
+}
+
+static const char *charge_state_text(const hal_power_info_t *power)
+{
+    if (!power->valid || !power->battery_present) {
+        return "--";
+    }
+    switch (power->charge_state) {
+    case HAL_POWER_CHARGE_TRICKLE:
+        return "TRICKLE";
+    case HAL_POWER_CHARGE_PRECHARGE:
+        return "PRECHARGE";
+    case HAL_POWER_CHARGE_CC:
+        return "CC";
+    case HAL_POWER_CHARGE_CV:
+        return "CV";
+    case HAL_POWER_CHARGE_DONE:
+        return "DONE";
+    case HAL_POWER_CHARGE_NOT_CHARGING:
+        return "NOT CHARGING";
+    default:
+        return "--";
+    }
+}
+
+static void format_millivolts(int32_t millivolts, char *out, size_t out_size)
+{
+    if (millivolts < 0) {
+        snprintf(out, out_size, "--");
+        return;
+    }
+    snprintf(out, out_size, "%0.2f V", (double)millivolts / 1000.0);
+}
+
+static void format_power(char *out, size_t out_size, const hal_power_info_t *power)
+{
+    char usage[16];
+    char voltage[16];
+    char usb[16];
+    char system[16];
+    char temperature[16];
+
+    if (!power->valid) {
+        snprintf(usage, sizeof(usage), "--");
+        snprintf(voltage, sizeof(voltage), "--");
+        snprintf(usb, sizeof(usb), "--");
+        snprintf(system, sizeof(system), "--");
+        snprintf(temperature, sizeof(temperature), "--");
+    } else {
+        if (power->battery_present && power->percent >= 0 && power->percent <= 100) {
+            snprintf(usage, sizeof(usage), "%d%%", (int)power->percent);
+        } else {
+            snprintf(usage, sizeof(usage), "--");
+        }
+        if (power->battery_present) {
+            format_millivolts(power->voltage_mv, voltage, sizeof(voltage));
+        } else {
+            snprintf(voltage, sizeof(voltage), "--");
+        }
+        if (power->usb_present) {
+            format_millivolts(power->vbus_voltage_mv, usb, sizeof(usb));
+        } else {
+            snprintf(usb, sizeof(usb), "NONE");
+        }
+        format_millivolts(power->system_voltage_mv, system, sizeof(system));
+        if (power->pmu_temp_valid) {
+            const int32_t temp  = power->pmu_temp_c_x10;
+            const char *sign    = temp < 0 ? "-" : "";
+            const int32_t abs_t = temp < 0 ? -temp : temp;
+            snprintf(temperature, sizeof(temperature), "%s%d.%d C", sign, (int)(abs_t / 10),
+                     (int)(abs_t % 10));
+        } else {
+            snprintf(temperature, sizeof(temperature), "--");
+        }
+    }
+
+    snprintf(out, out_size, "%s\n%s\n%s\n%s\n%s\n%s\n%s", power_state_text(power),
+             charge_state_text(power), usage, voltage, usb, system, temperature);
+}
+
 static void update_view(page_system_infos_t *page)
 {
     system_infos_model_t *model = &page->model;
@@ -96,9 +191,7 @@ static void update_view(page_system_infos_t *page)
              (unsigned)model->clock_info.second);
     system_infos_view_set_data(&page->view.rtc, buf);
 
-    snprintf(buf, sizeof(buf), "%u%%\n%0.2fV\n%s", (unsigned)model->power_info.percentage,
-             (double)model->power_info.voltage / 1000.0f,
-             model->power_info.is_charging ? "CHARGE" : "DISCHARGE");
+    format_power(buf, sizeof(buf), &model->power_info);
     system_infos_view_set_data(&page->view.battery, buf);
 
     system_infos_view_set_data(&page->view.storage, "OK\n128 MB\nFAT32\nSTDC");

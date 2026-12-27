@@ -25,6 +25,7 @@ static void exec_load(page_t *page)
     }
 
     page->root = lv_obj_create(lv_scr_act());
+    lv_obj_remove_style_all(page->root);
     lv_obj_clear_flag(page->root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_user_data(page->root, page);
 
