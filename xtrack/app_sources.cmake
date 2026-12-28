@@ -20,12 +20,14 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/data_proc/dp_imu.c"
     "${XTRACK_APP_DIR}/data_proc/dp_mag.c"
     "${XTRACK_APP_DIR}/data_proc/dp_power.c"
-    "${XTRACK_APP_DIR}/data_proc/dp_storage.c"
     "${XTRACK_APP_DIR}/data_proc/dp_sport_status.c"
+    "${XTRACK_APP_DIR}/data_proc/dp_storage.c"
+    "${XTRACK_APP_DIR}/data_proc/dp_track.c"
     "${XTRACK_APP_DIR}/data_proc/gps_filter.c"
     "${XTRACK_APP_DIR}/data_proc/nmea_parser.c"
     "${XTRACK_APP_DIR}/data_proc/sport_status_calc.c"
     "${XTRACK_APP_DIR}/data_proc/track_simplifier.c"
+    "${XTRACK_APP_DIR}/data_proc/track_store.c"
 
     "${XTRACK_APP_DIR}/page_manager/page.c"
     "${XTRACK_APP_DIR}/page_manager/page_manager.c"
@@ -39,7 +41,6 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/pages/livemap/livemap_model.c"
     "${XTRACK_APP_DIR}/pages/livemap/livemap_page.c"
     "${XTRACK_APP_DIR}/pages/livemap/livemap_view.c"
-    "${XTRACK_APP_DIR}/pages/livemap/map_coord.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_model.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_page.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_view.c"
@@ -51,6 +52,7 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/resource/resource_pool.c"
 
     "${XTRACK_APP_DIR}/utils/ds/vector.c"
+    "${XTRACK_APP_DIR}/utils/map_coord.c"
     "${XTRACK_APP_DIR}/utils/time_format.c"
 )
 
@@ -62,9 +64,9 @@ list(APPEND XTRACK_APP_SRCS ${XTRACK_APP_FONT_SRCS})
 
 set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}"
-    "${XTRACK_APP_DIR}/hal"
     "${XTRACK_APP_DIR}/data_center"
     "${XTRACK_APP_DIR}/data_proc"
+    "${XTRACK_APP_DIR}/hal"
     "${XTRACK_APP_DIR}/page_manager"
     "${XTRACK_APP_DIR}/pages/dialplate"
     "${XTRACK_APP_DIR}/pages/livemap"
@@ -74,7 +76,7 @@ set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}/resource"
     "${XTRACK_APP_DIR}/resource/font"
     "${XTRACK_APP_DIR}/resource/image"
+    "${XTRACK_APP_DIR}/third_party"
     "${XTRACK_APP_DIR}/utils"
     "${XTRACK_APP_DIR}/utils/ds"
-    "${XTRACK_APP_DIR}/third_party"
 )

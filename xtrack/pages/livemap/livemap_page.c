@@ -36,9 +36,16 @@ static void on_timer(lv_timer_t *timer)
     update_view(page);
 }
 
-static void on_back_click(lv_event_t *event)
+static void on_home_click(lv_event_t *event)
 {
     page_t *page = lv_event_get_user_data(event);
+
+    /*
+     * LiveMap is pushed directly from Dialplate, so popping restores the
+     * Dialplate home page and lets PageManager run the normal pop exit
+     * animation (slide down + root fade-out).  pm_back_home() force-unloads
+     * without animation, which is why the exit transition had disappeared.
+     */
     pm_pop(page->manager);
 }
 
@@ -51,7 +58,7 @@ static void on_load(page_t *base)
     livemap_model_pull(&page->model);
     update_view(page);
 
-    lv_obj_add_event_cb(page->view.controls.back_btn, on_back_click, LV_EVENT_CLICKED, base);
+    lv_obj_add_event_cb(page->view.controls.home_btn, on_home_click, LV_EVENT_CLICKED, base);
 }
 
 static void on_will_appear(page_t *base)
@@ -59,14 +66,12 @@ static void on_will_appear(page_t *base)
     page_livemap_t *page = (page_livemap_t *)base;
     livemap_model_pull(&page->model);
     update_view(page);
-    livemap_view_set_loading_visible(&page->view, true);
-    livemap_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_LIGHT);
 }
 
 static void on_did_appear(page_t *base)
 {
     page_livemap_t *page = (page_livemap_t *)base;
-    livemap_view_set_loading_visible(&page->view, false);
+    livemap_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_BLACK);
     page->timer = lv_timer_create(on_timer, UPDATE_PERIOD_MS, page);
     if (page->timer != NULL) {
         lv_timer_ready(page->timer);
@@ -114,5 +119,6 @@ void page_livemap_init(page_livemap_t *page)
         .on_did_unload     = on_did_unload,
     };
     page_init(&page->base, "LiveMap", vtable);
+    page_set_custom_anim(&page->base, LOAD_ANIM_OVER_TOP, 500, lv_anim_path_ease_out);
     page_set_disable_auto_cache(&page->base, true);
 }

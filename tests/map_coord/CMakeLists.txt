@@ -5,11 +5,11 @@ set(REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../..)
 
 add_executable(test_map_coord
     test_map_coord.c
-    ${REPO_ROOT}/xtrack/pages/livemap/map_coord.c
+    ${REPO_ROOT}/xtrack/utils/map_coord.c
 )
 
 target_include_directories(test_map_coord PRIVATE
-    ${REPO_ROOT}/xtrack/pages/livemap
+    ${REPO_ROOT}/xtrack/utils
 )
 
 target_compile_options(test_map_coord PRIVATE -Wall -Wextra -Werror -std=c11)

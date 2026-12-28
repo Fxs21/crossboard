@@ -14,19 +14,20 @@
 - 466x466 圆屏字号与布局:圆屏使用更大的 `bahnschrift_18/22/44/90` 和 `agencyb_50` 字库, 覆盖表盘,状态栏,地图,系统信息和启动页;表盘速度面板改为整体居中布局. 矩形屏仍使用上游原字号.
 - GPS 数据链和计算验证: `dp_gps.c` 只从 `hal_gps_get_info()` 取数;模拟器默认生成圆轨迹,`SIM_GPS_FILE=<csv 或 gpx>` 可回放固定数据;`sport_status_calc` 抽为纯计算. `tests/sport_status/run.sh` 跑主机单测,上游 TinyGPS++/`DP_SportStatus` 公式对账(逐字段一致)和 `SIM_REPLAY_OUT` 回放断言(含信号中断和 GPX).
 - App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 14/16/32/48,`sim/lv_conf.h` 对应开启);应用私有字库随源码编译,不依赖 LVGL Kconfig.
-- GPS 纯组件: 新增流式 NMEA 解析 (`nmea_parser`), 有效性/卫星状态过滤 (`gps_filter`) 和在线轨迹简化 (`track_simplifier`);三者均有独立主机单测, 用 `tests/run_all.sh` 运行.
+- GPS 纯组件: 新增流式 NMEA 解析 (`nmea_parser`), 有效性/卫星状态过滤 (`gps_filter`), 动态轨迹存储 (`track_store`) 和在线轨迹简化 (`track_simplifier`);四者均有独立主机单测, 用 `tests/run_all.sh` 运行.
 - 电源详情: Power HAL 增加有效标志, 电池/VBUS 存在标志, 电源状态, 充电阶段, 电量/电池电压/系统电压/VBUS 电压和 PMU 温度; Aura 从 BSP PMU 读取. SystemInfos 的 Battery 卡片显示 7 行详情, StatusBar 在数据无效或无电池时显示 `--`; 模拟器新增 `SIM_POWER_MODE` 固定场景, 默认运行充放电循环.
 - SystemInfos 真实数据: RTC 有效标志来自 BSP RTC OS flag, IMU 从 QMI8658 读取真实加速度/角速度, Storage 从 SD 卡挂载状态/容量/剩余空间/类型读取; MAG 没有硬件显示 `N/A`; SystemInfos 各卡片数据缺失统一显示 `N/A`, 不再使用随机数或占位数据. 模拟器默认提供 IMU/MAG/电池假数据用于 UI 验证, 可通过对应 `SIM_*_MODE=invalid` 切回无数据, 存储显示主机根文件系统.
 - 修复板侧浮点显示: 板侧 LVGL 使用内置 `sprintf` 且未启用 `LV_USE_FLOAT`, `lv_label_set_text_fmt` 的 `%f` 会输出字面 `f`; 表盘和地图页改为用 C 标准库 `snprintf` 格式化浮点文本后再设置 label.
-- 地图页状态栏使用 `STATUS_BAR_STYLE_LIGHT` (透明底黑字/黑色图标), 移除状态栏样式过渡动画; 顶部叠加白色渐变遮罩保证地图上可读. 地图容器铺满屏幕, 底部速度块和里程/时间块叠在地图上, 使用底部白色渐变遮罩.
-- 地图页支持触屏缩放: 右侧 `+ / -` 按钮和当前等级显示, 默认 16 级, 范围 12..18 级, 连续点击按 220 ms 合并重载瓦片; 左上角返回按钮替代原来的页面任意点击返回. 轨迹改为保存经纬度, 缩放时按当前等级重新换算.
+- 地图页状态栏使用 `STATUS_BAR_STYLE_BLACK` (半透明黑色胶囊底白字), 移除 `LIGHT` 样式和顶部渐变遮罩; 地图容器铺满屏幕, 底部 Home 与速度/里程/时间合并为一条半透明黑色胶囊 (Home 在左, HUD 在右, 中间竖线分隔), 白色文字和图标.
+- 地图页支持触屏缩放: 右侧 `+ / -` 按钮和当前等级显示, 默认 16 级, 范围 12..18 级, 连续点击按 220 ms 合并重载瓦片; 底部条左侧 Home 按钮 (`LV_SYMBOL_HOME`) 通过 `pm_pop()` 回到 Dialplate, 替代左上角返回箭头和页面任意点击返回. 地图页恢复 `LOAD_ANIM_OVER_TOP` 500 ms 进入动画; 全屏地图和顶部黑色胶囊在滑动时不再出现黑底、`LOADING...` 或半页地图中间态 (原因是此前 `LIGHT` 顶部白色渐变遮罩与全屏地图叠加, 现已移除该遮罩).
+- 动态轨迹: `dp_track` 节点订阅 GPS 并每 100 ms 采样, 写入 `track_store` (18 级像素, 2 px 距离阈值, 动态数组按需扩容, 默认 256 KB 上限, 超限覆盖最旧点); 地图页按当前等级重算并用 `track_simplifier` (1.5 px 容差) 简化, 不再使用固定 1024 点环形数组.
 - PC 模拟器离线地图: 新增 `hal_map` 平台接口和 `map_coord` 坐标转换, 从 X-Track 格式的 PNG 瓦片目录显示地图; 模拟器默认从 `map/wuhan-level18` 读取, 支持 `SIM_MAP_DIR` 和 `SIM_MAP_WGS84`, 默认按 WGS84 处理, GCJ-02 可通过 `SIM_MAP_WGS84=0` 启用. 模拟器 GPS 默认圆轨迹中心改为武汉. 地图瓦片不入库, 目录不存在时白底降级.
 
 ## 已知限制
 
 - 板侧只接入了 AuraS3: 显示, RTC, IMU, PMU 电源/电池状态和 SD 卡已接 BSP; DoerS3 尚未接入和验证. AuraS3 的 GNSS HAL 返回无定位, 触摸点击和真机观感待人工确认. PMU 温度是 AXP2101 芯片温度, 不是电池温度; 电池 NTC 未读取. 当前 BSP 驱动没有提供 QMI8658 步数计数, IMU 的 Step 行显示 `N/A`.
 - 板侧 GNSS 尚未接入: AuraS3 没有 GNSS 硬件, `main/hal_gps.c` 返回无定位; DoerS3 的真机 GNSS 解析和 NMEA 喂给 HAL 的方式待定案. PC 端模拟数据来自 `sim/hal/hal_gps.c` 的圆轨迹或 `SIM_GPS_FILE` 回放.
-- 三个 GPS 纯组件尚未接入现有 `dp_gps.c` 和 `livemap` 页面: 目前只提供模块和测试, 页面轨迹仍是原来的相对像素折线.
+- `nmea_parser`、`gps_filter` 尚未接入 `dp_gps.c`; 轨迹已接入 `dp_track` + `track_store`, 页面显示使用 `track_simplifier`. 轨迹只在内存中保存, 尚未写入 SD 卡/GPX, 也没有开始/停止/清空轨迹的记录控制.
 - 离线地图只在 PC 模拟器接入: 板侧 `main/hal_map.c` 仍是 stub, SD 卡地图加载和 PNG 解码未接入; 地图路径设置和拖动地图未实现; 双指捏合需要 BSP/UI 多点触控支持, 当前只提供单指 `+ / -` 缩放; 模拟器地图数据放在仓库外或本地 `map/`, 不纳入版本库.
 - 计算对齐上游 X-Track: 球面距离公式(地球半径 6371009 m, 度数转弧度常量与上游 ArduinoAPI 相同), 时间/距离/卡路里累计顺序也一致. 体重固定 65 kg; `total` 与 `single` 在同一次运行中同步累加, 没有上游的掉电存储和复位.
 - 输入模型: PC 是鼠标拖动 + 滚轮 (滚轮映射成 encoder 做组内焦点导航), 板子是电容触摸, 没有编码器;拖动返回 (`pm_root_enable_drag()`) 目前没有任何页面启用, 阈值和轴向待实测定案 (轴向由全局动画方向推出, 当前是纵向).
@@ -50,6 +51,7 @@ tests/run_all.sh
 tests/nmea_parser/run.sh
 tests/gps_filter/run.sh
 tests/track_simplifier/run.sh
+tests/track_store/run.sh
 tests/map_coord/run.sh
 
 # 主机单测 + 上游公式对账 + 回放断言 (无图形环境)

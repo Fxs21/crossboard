@@ -58,7 +58,7 @@ SIM_MAP_WGS84=0 ./sim/build/lvgl-sim
 SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=6500 ./sim/build/lvgl-sim
 ```
 
-模拟器默认提供模拟的 GPS、IMU、MAG 和电池数据用于 UI 验证; `SIM_POWER_MODE`, `SIM_IMU_MODE`, `SIM_MAG_MODE` 可固定或关闭对应数据. 存储卡片读取主机根文件系统; RTC 使用主机系统时间. 地图页从 `SIM_MAP_DIR` 读取 X-Track 格式的 PNG 瓦片 (`<level>/<tileX>/<tileY>.png`), 默认目录为仓库根目录的 `map/wuhan-level18`, 默认按 WGS84 坐标处理; 目录不存在时仍可运行, 地图区域显示白底并记录警告. 地图铺满整个屏幕, 右侧 `+ / -` 按钮通过触屏/鼠标切换 12..18 级, 左上角按钮返回表盘. 地图瓦片文件较大, 不入库.
+模拟器默认提供模拟的 GPS、IMU、MAG 和电池数据用于 UI 验证; `SIM_POWER_MODE`, `SIM_IMU_MODE`, `SIM_MAG_MODE` 可固定或关闭对应数据. 存储卡片读取主机根文件系统; RTC 使用主机系统时间. 地图页从 `SIM_MAP_DIR` 读取 X-Track 格式的 PNG 瓦片 (`<level>/<tileX>/<tileY>.png`), 默认目录为仓库根目录的 `map/wuhan-level18`, 默认按 WGS84 坐标处理; 目录不存在时仍可运行, 地图区域显示白底并记录警告. 地图铺满整个屏幕, 右侧 `+ / -` 按钮通过触屏/鼠标切换 12..18 级, 底部条左侧 Home 按钮返回 Dialplate, 右侧显示速度/里程/时间, 地图进入使用与全局一致的 500 ms 上滑动画. 地图瓦片文件较大, 不入库.
 
 原版 X-Track 模拟器不在本仓库中, 上游源码在 `https://github.com/FASTSHIFT/X-TRACK`, 对应 `Software/X-Track/LinuxSDL2` 目录:
 

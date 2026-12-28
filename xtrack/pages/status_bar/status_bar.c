@@ -18,17 +18,17 @@
 #define BATT_USAGE_H_OFFSET 6
 #define BATT_USAGE_W_OFFSET 4
 
-#define ROUND_BAR_WIDTH           240
-#define ROUND_BAR_HEIGHT          30
-#define ROUND_BAR_Y               34
-#define TOP_BACKDROP_ROUND_HEIGHT 120
-#define TOP_BACKDROP_RECT_HEIGHT  64
-#define TOP_BACKDROP_OPA          LV_OPA_90
+#define ROUND_BAR_WIDTH   196
+#define ROUND_BAR_HEIGHT  30
+#define ROUND_BAR_Y       34
+#define ROUND_BAR_RADIUS  10
+#define ROUND_ICON_SAT_X  11
+#define ROUND_ICON_SD_X   58
+#define ROUND_ICON_BATT_X (-38)
 
 typedef struct status_bar_ctx_t status_bar_ctx_t;
 
 struct status_bar_ctx_t {
-    lv_obj_t *backdrop;
     lv_obj_t *cont;
     lv_obj_t *img_sat;
     lv_obj_t *label_sat;
@@ -45,7 +45,6 @@ struct status_bar_ctx_t {
     bool has_power;
     bool has_gps;
     bool is_charging_anim_active;
-    status_bar_style_t current_style;
     int32_t shown_y;
     int32_t hidden_y;
 };
@@ -54,29 +53,15 @@ static status_bar_ctx_t s_ctx;
 
 static void apply_style(status_bar_style_t style)
 {
-    s_ctx.current_style = style;
-
     if (style == STATUS_BAR_STYLE_BLACK) {
         lv_obj_add_state(s_ctx.cont, LV_STATE_USER_1);
     } else {
         lv_obj_clear_state(s_ctx.cont, LV_STATE_USER_1);
     }
 
-    const bool light = style == STATUS_BAR_STYLE_LIGHT;
-    if (s_ctx.backdrop != NULL) {
-        if (light && !lv_obj_has_flag(s_ctx.cont, LV_OBJ_FLAG_HIDDEN)) {
-            lv_obj_clear_flag(s_ctx.backdrop, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(s_ctx.backdrop, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    const lv_color_t fg        = light ? lv_color_black() : lv_color_white();
-    const lv_opa_t recolor_opa = light ? LV_OPA_COVER : LV_OPA_TRANSP;
-
-    lv_obj_set_style_text_color(s_ctx.label_sat, fg, 0);
-    lv_obj_set_style_text_color(s_ctx.label_clock, fg, 0);
-    lv_obj_set_style_text_color(s_ctx.label_batt, fg, 0);
+    lv_obj_set_style_text_color(s_ctx.label_sat, lv_color_white(), 0);
+    lv_obj_set_style_text_color(s_ctx.label_clock, lv_color_white(), 0);
+    lv_obj_set_style_text_color(s_ctx.label_batt, lv_color_white(), 0);
 
     lv_obj_t *icons[] = {s_ctx.img_sat, s_ctx.img_sd, s_ctx.img_batt};
     for (size_t i = 0; i < sizeof(icons) / sizeof(icons[0]); i++) {
@@ -84,9 +69,9 @@ static void apply_style(status_bar_style_t style)
             continue;
         }
         lv_obj_set_style_image_recolor(icons[i], lv_color_black(), 0);
-        lv_obj_set_style_image_recolor_opa(icons[i], recolor_opa, 0);
+        lv_obj_set_style_image_recolor_opa(icons[i], LV_OPA_TRANSP, 0);
     }
-    lv_obj_set_style_bg_color(s_ctx.obj_usage, fg, 0);
+    lv_obj_set_style_bg_color(s_ctx.obj_usage, lv_color_white(), 0);
 }
 
 static void sb_set_y(void *var, int32_t value)
@@ -212,9 +197,6 @@ static void on_timer(lv_timer_t *timer)
 static void on_hide_finish(lv_anim_t *anim)
 {
     lv_obj_add_flag((lv_obj_t *)lv_anim_get_user_data(anim), LV_OBJ_FLAG_HIDDEN);
-    if (s_ctx.backdrop != NULL) {
-        lv_obj_add_flag(s_ctx.backdrop, LV_OBJ_FLAG_HIDDEN);
-    }
 }
 
 static void appear_update(bool appear)
@@ -234,9 +216,6 @@ static void appear_update(bool appear)
         lv_anim_set_ready_cb(&anim, on_hide_finish);
     } else {
         lv_obj_clear_flag(s_ctx.cont, LV_OBJ_FLAG_HIDDEN);
-        if (s_ctx.current_style == STATUS_BAR_STYLE_LIGHT && s_ctx.backdrop != NULL) {
-            lv_obj_clear_flag(s_ctx.backdrop, LV_OBJ_FLAG_HIDDEN);
-        }
     }
     lv_anim_start(&anim);
 }
@@ -287,10 +266,12 @@ static void styles_init(lv_style_t *label_style, bool round)
 {
     lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_TRANSP, LV_STATE_DEFAULT);
 
-    lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_60, LV_STATE_USER_1);
+    lv_obj_set_style_bg_opa(s_ctx.cont, LV_OPA_30, LV_STATE_USER_1);
     lv_obj_set_style_bg_color(s_ctx.cont, lv_color_black(), LV_STATE_USER_1);
-    lv_obj_set_style_shadow_color(s_ctx.cont, lv_color_black(), LV_STATE_USER_1);
-    lv_obj_set_style_shadow_width(s_ctx.cont, 10, LV_STATE_USER_1);
+    lv_obj_set_style_radius(s_ctx.cont, round ? ROUND_BAR_RADIUS : 0, LV_STATE_USER_1);
+    lv_obj_set_style_border_width(s_ctx.cont, 1, LV_STATE_USER_1);
+    lv_obj_set_style_border_color(s_ctx.cont, lv_color_white(), LV_STATE_USER_1);
+    lv_obj_set_style_border_opa(s_ctx.cont, LV_OPA_20, LV_STATE_USER_1);
 
     lv_style_init(label_style);
     lv_style_set_text_color(label_style, lv_color_white());
@@ -298,11 +279,11 @@ static void styles_init(lv_style_t *label_style, bool round)
                            resource_pool_get_font(round ? "bahnschrift_22" : "bahnschrift_17"));
 }
 
-static void sd_image_init(void)
+static void sd_image_init(bool round)
 {
     s_ctx.img_sd = lv_img_create(s_ctx.cont);
     lv_img_set_src(s_ctx.img_sd, resource_pool_get_image("sd_card"));
-    lv_obj_align(s_ctx.img_sd, LV_ALIGN_LEFT_MID, 55, -1);
+    lv_obj_align(s_ctx.img_sd, LV_ALIGN_LEFT_MID, round ? ROUND_ICON_SD_X : 55, -1);
     lv_obj_set_style_translate_y(s_ctx.img_sd, -BAR_HEIGHT, LV_STATE_DISABLED);
 
     static lv_style_transition_dsc_t transition;
@@ -318,7 +299,7 @@ static void battery_init(lv_style_t *label_style, bool round)
 
     s_ctx.img_batt = lv_img_create(s_ctx.cont);
     lv_img_set_src(s_ctx.img_batt, battery_image);
-    lv_obj_align(s_ctx.img_batt, LV_ALIGN_RIGHT_MID, round ? -45 : -35, 0);
+    lv_obj_align(s_ctx.img_batt, LV_ALIGN_RIGHT_MID, round ? ROUND_ICON_BATT_X : -35, 0);
     if (battery_image != NULL) {
         lv_obj_set_size(s_ctx.img_batt, battery_image->header.w, battery_image->header.h);
     }
@@ -358,20 +339,6 @@ void status_bar_init(data_center_t *dc)
     hal_display_info_t display;
     hal_display_get_info(&display);
 
-    s_ctx.backdrop = lv_obj_create(lv_layer_top());
-    lv_obj_remove_style_all(s_ctx.backdrop);
-    lv_obj_clear_flag(s_ctx.backdrop, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(s_ctx.backdrop, LV_OBJ_FLAG_USER_1);
-    lv_obj_set_size(s_ctx.backdrop, LV_HOR_RES,
-                    display.is_round ? TOP_BACKDROP_ROUND_HEIGHT : TOP_BACKDROP_RECT_HEIGHT);
-    lv_obj_align(s_ctx.backdrop, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_color(s_ctx.backdrop, lv_color_white(), 0);
-    lv_obj_set_style_bg_grad_color(s_ctx.backdrop, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(s_ctx.backdrop, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_grad_dir(s_ctx.backdrop, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_main_opa(s_ctx.backdrop, TOP_BACKDROP_OPA, 0);
-    lv_obj_set_style_bg_grad_opa(s_ctx.backdrop, LV_OPA_TRANSP, 0);
-
     s_ctx.cont = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_ctx.cont);
     if (display.is_round) {
@@ -391,14 +358,14 @@ void status_bar_init(data_center_t *dc)
 
     s_ctx.img_sat = lv_img_create(s_ctx.cont);
     lv_img_set_src(s_ctx.img_sat, resource_pool_get_image("satellite"));
-    lv_obj_align(s_ctx.img_sat, LV_ALIGN_LEFT_MID, display.is_round ? 22 : 14, 0);
+    lv_obj_align(s_ctx.img_sat, LV_ALIGN_LEFT_MID, display.is_round ? ROUND_ICON_SAT_X : 14, 0);
 
     s_ctx.label_sat = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_sat, &label_style, 0);
     lv_obj_align_to(s_ctx.label_sat, s_ctx.img_sat, LV_ALIGN_OUT_RIGHT_MID, 5, 0);
     lv_label_set_text(s_ctx.label_sat, "--");
 
-    sd_image_init();
+    sd_image_init(display.is_round != 0);
 
     s_ctx.label_clock = lv_label_create(s_ctx.cont);
     lv_obj_add_style(s_ctx.label_clock, &label_style, 0);
