@@ -2,7 +2,7 @@
  * @file hal_gps.c
  * @brief HAL GPS -- simulated circular track, CSV or GPX replay
  *
- * Default: a 50 m radius circle at 9.4 km/h, one lap every 120 seconds.
+ * Default: a 50 m radius circle in Wuhan at 9.4 km/h, one lap every 120 seconds.
  * With SIM_GPS_FILE=<path> the samples come from a fixed recording:
  *   - .csv: elapsed_ms,latitude,longitude,speed,course,satellites,is_valid
  *   - otherwise GPX track points: <trkpt lat= lon=> with optional <ele> and
@@ -31,8 +31,8 @@
 #define SIM_SAMPLES_MAX 4096
 #define GPX_LINE_CHARS  512
 #define GPX_TIME_CHARS  32
-#define CENTER_LAT      39.9900
-#define CENTER_LON      116.3910
+#define CENTER_LAT      30.5928
+#define CENTER_LON      114.3055
 #define RADIUS_M        50.0
 #define PERIOD_SEC      120
 #define EARTH_RADIUS_M  6371009.0

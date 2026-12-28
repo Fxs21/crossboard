@@ -107,6 +107,22 @@ static bool object_is_visible(lv_obj_t *obj)
     return true;
 }
 
+/* Full-screen map layers and backdrops intentionally cover the round bezel
+ * corners; pages mark them with LV_OBJ_FLAG_USER_1 so clip checks skip them. */
+static bool object_is_background(lv_obj_t *obj)
+{
+    for (lv_obj_t *item = obj; item != NULL; item = lv_obj_get_parent(item)) {
+        if (lv_obj_has_flag(item, LV_OBJ_FLAG_USER_1)) {
+            return true;
+        }
+        if (item == lv_screen_active() || item == lv_layer_top() || item == lv_layer_sys() ||
+            item == lv_layer_bottom()) {
+            break;
+        }
+    }
+    return false;
+}
+
 static lv_area_t get_object_area(lv_obj_t *obj)
 {
     lv_area_t area;
@@ -237,6 +253,9 @@ static lv_obj_tree_walk_res_t print_clip_cb(lv_obj_t *obj, void *user_data)
         return LV_OBJ_TREE_WALK_NEXT;
     }
     if (lv_obj_get_child_count(obj) != 0 || !object_is_visible(obj)) {
+        return LV_OBJ_TREE_WALK_NEXT;
+    }
+    if (object_is_background(obj)) {
         return LV_OBJ_TREE_WALK_NEXT;
     }
 

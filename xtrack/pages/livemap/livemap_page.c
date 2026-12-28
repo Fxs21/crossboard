@@ -36,7 +36,7 @@ static void on_timer(lv_timer_t *timer)
     update_view(page);
 }
 
-static void on_click_pop(lv_event_t *event)
+static void on_back_click(lv_event_t *event)
 {
     page_t *page = lv_event_get_user_data(event);
     pm_pop(page->manager);
@@ -51,7 +51,7 @@ static void on_load(page_t *base)
     livemap_model_pull(&page->model);
     update_view(page);
 
-    lv_obj_add_event_cb(base->root, on_click_pop, LV_EVENT_CLICKED, base);
+    lv_obj_add_event_cb(page->view.controls.back_btn, on_back_click, LV_EVENT_CLICKED, base);
 }
 
 static void on_will_appear(page_t *base)

@@ -39,6 +39,7 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/pages/livemap/livemap_model.c"
     "${XTRACK_APP_DIR}/pages/livemap/livemap_page.c"
     "${XTRACK_APP_DIR}/pages/livemap/livemap_view.c"
+    "${XTRACK_APP_DIR}/pages/livemap/map_coord.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_model.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_page.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_view.c"

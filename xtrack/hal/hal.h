@@ -4,8 +4,8 @@
  *
  * Module interfaces are declared in the hal_*.h headers in this directory.
  * Each platform provides its own implementation of those modules:
- *   - PC simulator: sim HAL (host time/storage, simulated GPS/IMU/MAG/power)
- *   - board port:   main/hal_*.c built on the BSP
+ *   - PC simulator: sim HAL (host time/storage/map tiles, simulated GPS/IMU/MAG/power)
+ *   - board port:   main/hal_*.c built on the BSP (offline map is a stub for now)
  *
  * Platform-specific display/input init is NOT here; on the PC simulator it
  * lives in hal_sdl.h, on the board it comes from the BSP.

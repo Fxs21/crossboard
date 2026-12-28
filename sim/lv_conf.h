@@ -27,6 +27,11 @@
 #define LV_USE_ASSERT_NULL 1
 #define LV_USE_ASSERT_MISC 1
 
+/* Map tiles are PNG files on the host; keep decoded tiles cached across redraws. */
+#define LV_USE_LODEPNG 1
+#define LV_CACHE_DEF_SIZE (4 * 1024 * 1024)
+#define LV_IMAGE_HEADER_CACHE_DEF_CNT 32
+
 #define LV_USE_FS_STDIO 1
 #if LV_USE_FS_STDIO
     #define LV_FS_STDIO_LETTER   'A'

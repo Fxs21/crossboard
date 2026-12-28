@@ -2,7 +2,6 @@
 .cache/
 build/
 managed_components
-.codex
 tmp/
 map/
 sdkconfig

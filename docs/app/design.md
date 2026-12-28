@@ -20,14 +20,15 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
 | `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sport_status, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖总线或 LVGL |
+| `xtrack/pages/livemap/` | App | 地图页和离线地图坐标转换 (`map_coord.*`) |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
 | `xtrack/utils/` | App | `log.h`, `time_format.*`, `ds/` (vector, dbl_buf) |
-| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
+| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
-| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
-| `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub |
+| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_map.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储/离线地图, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
+| `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `map_coord`, `sport_status`;`tests/run_all.sh` 统一入口 |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub, 离线地图为未接入 stub |
 
 ## 3. 平台边界
 
@@ -73,7 +74,19 @@ App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`,
 
 ### 状态栏与地图布局
 
-状态栏支持 `TRANSP` (透明底白字), `BLACK` (半透明黑底白字) 和 `LIGHT` (透明底黑字) 三种样式; `LIGHT` 用于白底地图页, 状态栏文字和图标都为黑色, 不显示状态栏框. 页面切换时直接设置样式, 不做背景色过渡, 避免出现灰底闪烁. 地图页底部信息采用透明背景的紧凑布局, 速度/单位与里程/时间两列整体上下居中; 圆屏上放在内接正方形地图区域下方, 不覆盖地图有效区域.
+状态栏支持 `TRANSP` (透明底白字), `BLACK` (半透明黑底白字) 和 `LIGHT` (透明底黑字) 三种样式; `LIGHT` 用于全屏地图页, 状态栏文字和图标都为黑色, 不显示状态栏框, 并在顶部叠加从白色 90% 到透明的渐变遮罩, 保证地图复杂背景下仍可辨认. 页面切换时直接设置样式, 不做背景色过渡, 避免出现灰底闪烁. 地图页底部信息采用透明背景的紧凑布局, 速度/单位与里程/时间两列整体上下居中; 地图铺满整个屏幕后, 底部信息叠在地图上, 使用从透明到白色 90% 的渐变遮罩保证可读性.
+
+### 离线地图
+
+PC 模拟器已经接入离线地图显示, 板侧暂未接入:
+
+- 地图瓦片使用 X-Track 目录格式 `<root>/<level>/<tileX>/<tileY>.png`, 不纳入仓库. 模拟器默认从仓库根目录的 `map/wuhan-level18` 读取, 可用 `SIM_MAP_DIR` 指定其他目录.
+- 地图容器铺满整个屏幕, 按面板宽高裁剪 3x3 个 256x256 瓦片; 箭头固定在视口中心, 地图画布随 GPS 像素坐标平移, 轨迹保存经纬度并按当前等级换算到画布坐标.
+- 地图页右侧提供触屏 `+ / -` 按钮和当前等级显示, 默认 16 级, 范围 12..18 级, 单指点击切换; 连续点击按 220 ms 合并重载瓦片. 左上角是返回按钮; 地图本体不响应点击, 不再把任意点击当作返回.
+- 地图铺满屏幕后, 全屏地图层和上下渐变遮罩都带 `LV_OBJ_FLAG_USER_1`, 模拟器的圆屏裁剪报告跳过这些背景层, 只检查地图上的 UI 控件.
+- `map_coord.*` 实现 WGS84 -> GCJ-02 变换和 X-Track `TileSystem` 像素坐标转换. 模拟地图默认按 WGS84 解释, 设置 `SIM_MAP_WGS84=0` 可改为 GCJ-02.
+- 模拟器默认 GPS 圆轨迹中心设为武汉, 与默认地图匹配. 地图目录缺失时模拟器仍能启动, 地图页白底显示并记录警告.
+- `hal_map` 是离线地图的平台接口: 模拟器 `sim/hal/hal_map.c` 读取主机文件, 板侧 `main/hal_map.c` 返回无地图数据, 等板侧接入 SD 卡地图和 PNG 解码后再实现.
 
 ### 数值格式化
 
