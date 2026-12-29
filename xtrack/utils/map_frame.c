@@ -1,7 +1,6 @@
 #include "map_frame.h"
 
 #include <stdatomic.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,10 +9,16 @@
 #include "log.h"
 #include "map_bin_decode.h"
 
-#define TAG                   "map_frame"
-#define MAP_FRAME_IDLE_MS     5
-#define MAP_FRAME_WAIT_MS     2
-#define MAP_FRAME_YIELD_TILES 2
+#define TAG                    "map_frame"
+#define MAP_FRAME_IDLE_MS      5
+#define MAP_FRAME_WAIT_MS      2
+#define MAP_FRAME_YIELD_TILES  2
+#define MAP_FRAME_BUFFER_COUNT 2
+#define MAP_FRAME_PIXEL_BYTES  2
+#define MAP_FRAME_MAX_GRID     8
+#define MAP_FRAME_WORKER_STACK 6144
+#define MAP_FRAME_BYTES_PER_KB 1024u
+#define MAP_FRAME_ROW_BYTES    (MAP_FRAME_TILE_SIZE * MAP_FRAME_PIXEL_BYTES)
 
 struct map_frame_loader {
     int cols;
@@ -23,7 +28,7 @@ struct map_frame_loader {
     size_t stride_bytes;
     size_t canvas_bytes;
 
-    uint8_t *buffers[2];
+    uint8_t *buffers[MAP_FRAME_BUFFER_COUNT];
     uint8_t *scratch;
 
     atomic_int front; /**< index of the buffer currently displayed by the UI */
@@ -55,11 +60,10 @@ static void loader_unlock(map_frame_loader_t *loader)
     atomic_flag_clear_explicit(&loader->lock, memory_order_release);
 }
 
-static bool frame_is_stale(const map_frame_loader_t *loader, int request_gen)
+static bool frame_is_stale(map_frame_loader_t *loader, int request_gen)
 {
-    return atomic_load_explicit(&((map_frame_loader_t *)loader)->quit, memory_order_acquire) ||
-           atomic_load_explicit(&((map_frame_loader_t *)loader)->req_gen, memory_order_acquire) !=
-               request_gen;
+    return atomic_load_explicit(&loader->quit, memory_order_acquire) ||
+           atomic_load_explicit(&loader->req_gen, memory_order_acquire) != request_gen;
 }
 
 static void build_frame(map_frame_loader_t *loader, int level, int32_t origin_x, int32_t origin_y,
@@ -89,9 +93,8 @@ static void build_frame(map_frame_loader_t *loader, int level, int32_t origin_x,
 
             for (uint32_t y = 0; y < MAP_FRAME_TILE_SIZE; y++) {
                 const size_t dst_row = (size_t)row * MAP_FRAME_TILE_SIZE + y;
-                memcpy(back + dst_row * stride + (size_t)col * MAP_FRAME_TILE_SIZE * 2,
-                       loader->scratch + (size_t)y * MAP_FRAME_TILE_SIZE * 2,
-                       MAP_FRAME_TILE_SIZE * 2);
+                memcpy(back + dst_row * stride + (size_t)col * MAP_FRAME_ROW_BYTES,
+                       loader->scratch + (size_t)y * MAP_FRAME_ROW_BYTES, MAP_FRAME_ROW_BYTES);
             }
 
             decoded++;
@@ -143,9 +146,29 @@ static void worker_entry(void *arg)
     }
 }
 
+static void loader_buffers_free(map_frame_loader_t *loader)
+{
+    for (int i = 0; i < MAP_FRAME_BUFFER_COUNT; i++) {
+        free(loader->buffers[i]);
+    }
+    free(loader->scratch);
+}
+
+static bool loader_buffers_alloc(map_frame_loader_t *loader)
+{
+    for (int i = 0; i < MAP_FRAME_BUFFER_COUNT; i++) {
+        loader->buffers[i] = (uint8_t *)malloc(loader->canvas_bytes);
+        if (loader->buffers[i] == NULL) {
+            return false;
+        }
+    }
+    loader->scratch = (uint8_t *)malloc(MAP_FRAME_TILE_BYTES);
+    return loader->scratch != NULL;
+}
+
 map_frame_loader_t *map_frame_loader_create(int cols, int rows)
 {
-    if (cols <= 0 || rows <= 0 || cols > 8 || rows > 8) {
+    if (cols <= 0 || rows <= 0 || cols > MAP_FRAME_MAX_GRID || rows > MAP_FRAME_MAX_GRID) {
         return NULL;
     }
 
@@ -158,18 +181,13 @@ map_frame_loader_t *map_frame_loader_create(int cols, int rows)
     loader->rows         = rows;
     loader->canvas_w     = (uint32_t)cols * MAP_FRAME_TILE_SIZE;
     loader->canvas_h     = (uint32_t)rows * MAP_FRAME_TILE_SIZE;
-    loader->stride_bytes = (size_t)loader->canvas_w * 2;
+    loader->stride_bytes = (size_t)loader->canvas_w * MAP_FRAME_PIXEL_BYTES;
     loader->canvas_bytes = loader->stride_bytes * loader->canvas_h;
 
-    loader->buffers[0] = (uint8_t *)malloc(loader->canvas_bytes);
-    loader->buffers[1] = (uint8_t *)malloc(loader->canvas_bytes);
-    loader->scratch    = (uint8_t *)malloc(MAP_FRAME_TILE_BYTES);
-    if (loader->buffers[0] == NULL || loader->buffers[1] == NULL || loader->scratch == NULL) {
+    if (!loader_buffers_alloc(loader)) {
         LOG_E(TAG, "cannot allocate map frame buffers (%ux%u)", (unsigned)loader->canvas_w,
               (unsigned)loader->canvas_h);
-        free(loader->buffers[0]);
-        free(loader->buffers[1]);
-        free(loader->scratch);
+        loader_buffers_free(loader);
         free(loader);
         return NULL;
     }
@@ -181,19 +199,17 @@ map_frame_loader_t *map_frame_loader_create(int cols, int rows)
     atomic_init(&loader->result_gen, 0);
     atomic_flag_clear(&loader->lock);
 
-    loader->worker = hal_thread_start(worker_entry, loader, "map_frame", 6144);
+    loader->worker = hal_thread_start(worker_entry, loader, "map_frame", MAP_FRAME_WORKER_STACK);
     if (loader->worker == NULL) {
         LOG_E(TAG, "cannot start map frame worker");
-        free(loader->buffers[0]);
-        free(loader->buffers[1]);
-        free(loader->scratch);
+        loader_buffers_free(loader);
         free(loader);
         return NULL;
     }
 
     LOG_I(TAG, "loader started: grid %dx%d canvas %ux%u (%u KB per buffer)", cols, rows,
           (unsigned)loader->canvas_w, (unsigned)loader->canvas_h,
-          (unsigned)(loader->canvas_bytes / 1024));
+          (unsigned)(loader->canvas_bytes / MAP_FRAME_BYTES_PER_KB));
     return loader;
 }
 
@@ -205,9 +221,7 @@ void map_frame_loader_destroy(map_frame_loader_t *loader)
     /* Ask the worker to stop, then join before releasing its buffers. */
     atomic_store_explicit(&loader->quit, 1, memory_order_release);
     hal_thread_join(loader->worker);
-    free(loader->buffers[0]);
-    free(loader->buffers[1]);
-    free(loader->scratch);
+    loader_buffers_free(loader);
     free(loader);
 }
 

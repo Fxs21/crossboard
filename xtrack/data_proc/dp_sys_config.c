@@ -12,11 +12,9 @@
 #include <string.h>
 
 #include "dp_sys_config.h"
-#include "hal/hal_gps.h"
 #include "log.h"
 
-#define TAG              "dp_sys_config"
-#define UPDATE_PERIOD_MS 1000
+#define TAG "dp_sys_config"
 
 static sys_config_info_t s_config;
 

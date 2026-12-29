@@ -13,6 +13,8 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 
 ## 2. 目录职责
 
+(风格要求见 `docs/app/coding-conventions.md`; 地图页视图因 widget 较多拆为 `livemap_view.c` (状态, 帧与轨迹更新, 对外 API) 与 `livemap_view_widgets.c` (控件创建: HUD/缩放/加载动画), 前者通过内部头 `livemap_view_internal.h` 调用后者.)
+
 | 路径 | 归属 | 说明 |
 |---|---|---|
 | `xtrack/app.c` `app.h` | App | 初始化顺序: DataCenter -> DataProc -> StatusBar -> PageManager |
@@ -20,7 +22,7 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
 | `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sys_config / sport_status / track, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_store.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖 LVGL |
-| `xtrack/pages/livemap/` | App | 地图页 (瓦片显示, 缩放, 轨迹绘制) |
+| `xtrack/pages/livemap/` | App | 地图页 (瓦片显示, 缩放, 轨迹绘制); `livemap_view_widgets.c` 放纯控件创建, `livemap_view.c` 放视图状态与更新逻辑 |
 | `xtrack/utils/` | App | `log.h`, `time_format.*`, `map_coord.*` (WGS84/GCJ-02 与瓦片像素转换), `ds/` (vector, dbl_buf) |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
 | `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
