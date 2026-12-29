@@ -21,6 +21,7 @@
 | `app/design.md` | xtrack App 层: 分层, 平台边界, 构建来源和依赖 |
 | `app/status.md` | App 进度,已知限制和下一步 |
 | `app/coding-conventions.md` | xtrack 代码风格 |
+| `app/map-tiles.md` | 离线地图瓦片格式, PNG -> LVGL `.bin` 转换工具和 SD 卡目录要求 |
 | `../components/shell/README.md` | 调试 shell 使用说明 |
 
 ## 代码与验证入口

@@ -26,8 +26,9 @@ void hal_init(void)
     hal_gps_init();
     hal_imu_init();
     hal_mag_init();
-    hal_map_init();
+    /* SD storage must be mounted before the map tile lookup initialises. */
     hal_storage_init();
+    hal_map_init();
     /* Power uses system time, no special init needed */
     /* Add new HAL modules here, in dependency order */
 }

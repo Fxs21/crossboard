@@ -14,9 +14,7 @@
 #define COLOR_ORANGE                lv_color_hex(0xff931e)
 #define COLOR_INFO                  lv_color_hex(0x999999)
 #define MAP_TILE_SIZE               256
-#define MAP_TILE_GRID               LIVEMAP_TILE_GRID
-#define MAP_CANVAS_SIZE             (MAP_TILE_SIZE * MAP_TILE_GRID)
-#define MAP_PATH_CHARS              256
+#define MAP_FRAME_POLL_MS           20
 #define HUD_BG_OPA                  LV_OPA_30
 #define HUD_RADIUS                  16
 #define HUD_BORDER_OPA              LV_OPA_20
@@ -33,7 +31,8 @@
 #define ZOOM_LEVEL_HEIGHT           28
 #define ZOOM_BUTTON_RADIUS          16
 #define HOME_BUTTON_SIZE            48
-#define TRACK_SIMPLIFY_TOLERANCE_PX 1.5
+#define TRACK_SIMPLIFY_TOLERANCE_PX 0.75
+#define FOLLOW_DEADZONE_PERCENT     30
 
 static lv_obj_t *transparent_cont_create(lv_obj_t *parent)
 {
@@ -122,34 +121,26 @@ static lv_obj_t *home_button_create(lv_obj_t *parent)
     return button;
 }
 
-static int32_t tile_origin_for_pixel(int32_t pixel, int32_t viewport_half)
-{
-    const int32_t value = pixel - viewport_half;
-    int32_t remainder   = value % MAP_TILE_SIZE;
-    if (remainder < 0) {
-        remainder += MAP_TILE_SIZE;
-    }
-    return value - remainder;
-}
-
 static void render_track(livemap_view_t *view)
 {
-    if (view->map.line_track == NULL) {
+    if (view->map.line_track == NULL || !view->map.frame_valid) {
         return;
     }
 
     const track_store_t *store = dp_track_get_store();
+    const int32_t origin_x     = view->map.frame.origin_x;
+    const int32_t origin_y     = view->map.frame.origin_y;
 
     if (view->track_cache_valid && view->track_version == store->version &&
-        view->track_level == view->map.level && view->track_origin_x == view->map.tile_origin_x &&
-        view->track_origin_y == view->map.tile_origin_y) {
+        view->track_level == view->map.frame.level && view->track_origin_x == origin_x &&
+        view->track_origin_y == origin_y) {
         return;
     }
 
     view->track_version     = store->version;
-    view->track_level       = view->map.level;
-    view->track_origin_x    = view->map.tile_origin_x;
-    view->track_origin_y    = view->map.tile_origin_y;
+    view->track_level       = view->map.frame.level;
+    view->track_origin_x    = origin_x;
+    view->track_origin_y    = origin_y;
     view->track_cache_valid = true;
 
     const size_t raw_count  = track_store_count(store);
@@ -172,7 +163,7 @@ static void render_track(livemap_view_t *view)
     track_simplifier_t simplifier;
     track_simplifier_init(&simplifier, view->track_simplified, raw_count,
                           TRACK_SIMPLIFY_TOLERANCE_PX);
-    const int shift = TRACK_STORE_LEVEL - view->map.level;
+    const int shift = TRACK_STORE_LEVEL - view->map.frame.level;
     for (size_t i = 0; i < raw_count; i++) {
         track_store_point_t point;
         if (!track_store_at(store, i, &point)) {
@@ -180,8 +171,7 @@ static void render_track(livemap_view_t *view)
         }
         const int32_t map_x = shift > 0 ? point.x >> shift : point.x;
         const int32_t map_y = shift > 0 ? point.y >> shift : point.y;
-        track_simplifier_push(&simplifier, (double)(map_x - view->map.tile_origin_x),
-                              (double)(map_y - view->map.tile_origin_y));
+        track_simplifier_push(&simplifier, (double)(map_x - origin_x), (double)(map_y - origin_y));
     }
     track_simplifier_flush(&simplifier);
 
@@ -208,41 +198,156 @@ static void render_track(livemap_view_t *view)
     lv_line_set_points(view->map.line_track, view->track_points, (uint32_t)view->track_point_count);
 }
 
-static void tile_grid_update(livemap_view_t *view, int32_t origin_x, int32_t origin_y)
+static int32_t tile_origin_for_pixel(int32_t pixel, int32_t viewport_half)
 {
-    view->map.tile_origin_x   = origin_x;
-    view->map.tile_origin_y   = origin_y;
-    view->map.tile_grid_valid = true;
+    const int32_t value = pixel - viewport_half;
+    int32_t remainder   = value % MAP_TILE_SIZE;
+    if (remainder < 0) {
+        remainder += MAP_TILE_SIZE;
+    }
+    return value - remainder;
+}
 
-    char path[MAP_PATH_CHARS];
-    for (int row = 0; row < MAP_TILE_GRID; row++) {
-        for (int col = 0; col < MAP_TILE_GRID; col++) {
-            lv_obj_t *tile       = view->map.tiles[row * MAP_TILE_GRID + col];
-            const int32_t tile_x = origin_x / MAP_TILE_SIZE + col;
-            const int32_t tile_y = origin_y / MAP_TILE_SIZE + row;
-            const bool found     = tile_x >= 0 && tile_y >= 0 &&
-                               hal_map_get_tile_path(view->map.level, (uint32_t)tile_x,
-                                                     (uint32_t)tile_y, path, sizeof(path));
-            lv_image_set_src(tile, found ? path : NULL);
+static void loading_visible(livemap_view_t *view, bool visible)
+{
+    view->map.req_pending = visible;
+    if (view->map.spinner != NULL) {
+        if (visible) {
+            lv_obj_clear_flag(view->map.spinner, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(view->map.spinner);
+        } else {
+            lv_obj_add_flag(view->map.spinner, LV_OBJ_FLAG_HIDDEN);
         }
     }
 }
 
-static void map_position_update(livemap_view_t *view, int32_t pixel_x, int32_t pixel_y)
+static void frame_dsc_update(livemap_view_t *view)
 {
+    const uint8_t *pixels = view->map.frame.pixels;
+    memset(&view->map.frame_dsc, 0, sizeof(view->map.frame_dsc));
+    view->map.frame_dsc.header.magic  = LV_IMAGE_HEADER_MAGIC;
+    view->map.frame_dsc.header.cf     = LV_COLOR_FORMAT_RGB565;
+    view->map.frame_dsc.header.flags  = 0;
+    view->map.frame_dsc.header.w      = (uint32_t)view->map.cols * MAP_TILE_SIZE;
+    view->map.frame_dsc.header.h      = (uint32_t)view->map.rows * MAP_TILE_SIZE;
+    view->map.frame_dsc.header.stride = view->map.frame_dsc.header.w * 2;
+    view->map.frame_dsc.data_size =
+        view->map.frame_dsc.header.stride * view->map.frame_dsc.header.h;
+    view->map.frame_dsc.data = pixels;
+}
+
+static void frame_apply(livemap_view_t *view, const map_frame_t *frame)
+{
+    view->map.frame       = *frame;
+    view->map.frame_valid = true;
+    frame_dsc_update(view);
+    lv_image_set_src(view->map.frame_img, &view->map.frame_dsc);
+    render_track(view);
+}
+
+static void anchor_set_to_current(livemap_view_t *view)
+{
+    view->map.anchor_x         = view->map.pixel_x;
+    view->map.anchor_y         = view->map.pixel_y;
+    view->map.anchor_latitude  = view->map.last_latitude;
+    view->map.anchor_longitude = view->map.last_longitude;
+    view->map.anchor_valid     = true;
+}
+
+static void arrow_position_update(livemap_view_t *view)
+{
+    if (view->map.img_arrow == NULL || !view->map.anchor_valid) {
+        return;
+    }
+    int32_t arrow_px  = view->map.pixel_x;
+    int32_t arrow_py  = view->map.pixel_y;
+    int32_t anchor_px = view->map.anchor_x;
+    int32_t anchor_py = view->map.anchor_y;
+    if (view->map.frame_valid) {
+        /* Align the arrow with the frame currently shown on screen. While a new
+         * zoom level is being decoded the old frame is still displayed, so its
+         * coordinates must be converted at the old frame's level. */
+        map_coord_to_pixel(view->map.last_latitude, view->map.last_longitude, view->map.frame.level,
+                           view->map.wgs84, &arrow_px, &arrow_py);
+        map_coord_to_pixel(view->map.anchor_latitude, view->map.anchor_longitude,
+                           view->map.frame.level, view->map.wgs84, &anchor_px, &anchor_py);
+    }
+    const int32_t dx = arrow_px - anchor_px;
+    const int32_t dy = arrow_py - anchor_py;
+    lv_obj_align(view->map.img_arrow, LV_ALIGN_CENTER, dx, dy);
+}
+
+static void canvas_position_update(livemap_view_t *view)
+{
+    if (!view->map.frame_valid || !view->map.anchor_valid) {
+        return;
+    }
+    /* Position the canvas from the displayed frame's own level/grid origin
+     * and the anchor converted to that same level.  While a new zoom level is
+     * loading, the old frame keeps its old level coordinates; converting the
+     * anchor at the target level here would shift the old canvas off screen
+     * and expose the white page background. */
+    int32_t anchor_px = view->map.anchor_x;
+    int32_t anchor_py = view->map.anchor_y;
+    map_coord_to_pixel(view->map.anchor_latitude, view->map.anchor_longitude, view->map.frame.level,
+                       view->map.wgs84, &anchor_px, &anchor_py);
+    const int32_t origin_x = view->map.frame.origin_x;
+    const int32_t origin_y = view->map.frame.origin_y;
     const int32_t width    = lv_obj_get_width(view->map.cont);
     const int32_t height   = lv_obj_get_height(view->map.cont);
-    const int32_t origin_x = tile_origin_for_pixel(pixel_x, width / 2);
-    const int32_t origin_y = tile_origin_for_pixel(pixel_y, height / 2);
+    lv_obj_set_pos(view->map.canvas, width / 2 - (anchor_px - origin_x),
+                   height / 2 - (anchor_py - origin_y));
+}
 
-    if (!view->map.tile_grid_valid || origin_x != view->map.tile_origin_x ||
-        origin_y != view->map.tile_origin_y) {
-        tile_grid_update(view, origin_x, origin_y);
-        render_track(view);
+static void frame_request_if_needed(livemap_view_t *view)
+{
+    if (view->map.loader == NULL || !view->map.have_pixel) {
+        return;
+    }
+    const int32_t width    = lv_obj_get_width(view->map.cont);
+    const int32_t height   = lv_obj_get_height(view->map.cont);
+    const int32_t origin_x = tile_origin_for_pixel(view->map.anchor_x, width / 2);
+    const int32_t origin_y = tile_origin_for_pixel(view->map.anchor_y, height / 2);
+
+    if (view->map.req_valid && view->map.req_level == view->map.level &&
+        view->map.req_origin_x == origin_x && view->map.req_origin_y == origin_y) {
+        return;
     }
 
-    lv_obj_set_pos(view->map.canvas, width / 2 - (pixel_x - origin_x),
-                   height / 2 - (pixel_y - origin_y));
+    view->map.req_level    = view->map.level;
+    view->map.req_origin_x = origin_x;
+    view->map.req_origin_y = origin_y;
+    view->map.req_valid    = true;
+    view->map.req_pending  = true;
+    loading_visible(view, true);
+    map_frame_loader_request(view->map.loader, view->map.level, origin_x, origin_y);
+}
+
+static void on_frame_poll(lv_timer_t *timer)
+{
+    livemap_view_t *view = lv_timer_get_user_data(timer);
+    if (view->map.loader == NULL) {
+        return;
+    }
+
+    map_frame_t frame;
+    if (map_frame_loader_take(view->map.loader, &frame)) {
+        frame_apply(view, &frame);
+        canvas_position_update(view);
+        arrow_position_update(view);
+    }
+    if (!map_frame_loader_pending(view->map.loader)) {
+        loading_visible(view, false);
+    }
+    /* If the viewport moved while a frame was pending, make sure the latest
+     * grid eventually gets requested even if GPS updates stopped. */
+    frame_request_if_needed(view);
+}
+
+static void map_position_update(livemap_view_t *view)
+{
+    canvas_position_update(view);
+    frame_request_if_needed(view);
 }
 
 static void update_zoom_controls(livemap_view_t *view)
@@ -279,17 +384,22 @@ static void zoom_apply(livemap_view_t *view, int level)
         return;
     }
 
-    view->map.level           = level;
-    view->map.tile_grid_valid = false;
+    view->map.level = level;
 
     if (view->map.has_position) {
-        int32_t pixel_x = 0;
-        int32_t pixel_y = 0;
         map_coord_to_pixel(view->map.last_latitude, view->map.last_longitude, level,
-                           view->map.wgs84, &pixel_x, &pixel_y);
-        map_position_update(view, pixel_x, pixel_y);
-    } else {
-        render_track(view);
+                           view->map.wgs84, &view->map.pixel_x, &view->map.pixel_y);
+        view->map.have_pixel = true;
+        if (view->map.anchor_valid) {
+            map_coord_to_pixel(view->map.anchor_latitude, view->map.anchor_longitude, level,
+                               view->map.wgs84, &view->map.anchor_x, &view->map.anchor_y);
+        } else {
+            anchor_set_to_current(view);
+        }
+        arrow_position_update(view);
+        /* Invalidate the dedup key so the loader is asked for the new level. */
+        view->map.req_valid = false;
+        map_position_update(view);
     }
     update_zoom_controls(view);
 }
@@ -331,6 +441,22 @@ static void on_zoom_out_click(lv_event_t *event)
     zoom_request(view, -1);
 }
 
+static void on_level_box_key(lv_event_t *event)
+{
+    livemap_view_t *view = lv_event_get_user_data(event);
+    const uint32_t key   = lv_event_get_key(event);
+
+    /*
+     * The SDL wheel arrives as an encoder: wheel up produces LV_KEY_LEFT and
+     * wheel down produces LV_KEY_RIGHT.  Map convention is wheel up = zoom in.
+     */
+    if (key == LV_KEY_LEFT || key == LV_KEY_UP) {
+        zoom_request(view, 1);
+    } else if (key == LV_KEY_RIGHT || key == LV_KEY_DOWN) {
+        zoom_request(view, -1);
+    }
+}
+
 void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
 {
     memset(view, 0, sizeof(*view));
@@ -347,6 +473,17 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
     hal_display_info_t display;
     hal_display_get_info(&display);
 
+    /* Viewport -> tile grid: an axis can span floor((extent-1)/256)+2 tiles. */
+    view->map.cols = (display.width > 0 ? (int)(display.width - 1) / MAP_TILE_SIZE + 2 : 0);
+    view->map.rows = (display.height > 0 ? (int)(display.height - 1) / MAP_TILE_SIZE + 2 : 0);
+    if (view->map.cols <= 0 || view->map.rows <= 0) {
+        view->map.cols = 3;
+        view->map.rows = 3;
+    }
+    view->map.canvas_w = view->map.cols * MAP_TILE_SIZE;
+    view->map.canvas_h = view->map.rows * MAP_TILE_SIZE;
+    view->map.loader   = map_frame_loader_create(view->map.cols, view->map.rows);
+
     lv_obj_t *map = lv_obj_create(root);
     lv_obj_remove_style_all(map);
     lv_obj_clear_flag(map, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
@@ -354,24 +491,21 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
     lv_obj_set_pos(map, 0, 0);
     view->map.cont = map;
 
+    /* The canvas holds one pre-decoded frame image; the track line is layered
+     * on top in the same container so it pans together with the map. */
     lv_obj_t *canvas = lv_obj_create(map);
     lv_obj_remove_style_all(canvas);
     lv_obj_clear_flag(canvas, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(canvas, LV_OBJ_FLAG_USER_1);
-    lv_obj_set_size(canvas, MAP_CANVAS_SIZE, MAP_CANVAS_SIZE);
+    lv_obj_set_size(canvas, view->map.canvas_w, view->map.canvas_h);
     lv_obj_set_pos(canvas, 0, 0);
     view->map.canvas = canvas;
 
-    for (int row = 0; row < MAP_TILE_GRID; row++) {
-        for (int col = 0; col < MAP_TILE_GRID; col++) {
-            lv_obj_t *tile = lv_img_create(canvas);
-            lv_obj_remove_style_all(tile);
-            lv_obj_clear_flag(tile, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_set_size(tile, MAP_TILE_SIZE, MAP_TILE_SIZE);
-            lv_obj_set_pos(tile, col * MAP_TILE_SIZE, row * MAP_TILE_SIZE);
-            view->map.tiles[row * MAP_TILE_GRID + col] = tile;
-        }
-    }
+    lv_obj_t *frame_img = lv_image_create(canvas);
+    lv_obj_remove_style_all(frame_img);
+    lv_obj_clear_flag(frame_img, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(frame_img, 0, 0);
+    view->map.frame_img = frame_img;
 
     lv_style_init(&view->style_track);
     lv_style_set_line_color(&view->style_track, COLOR_ORANGE);
@@ -395,6 +529,18 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
     lv_label_set_text(view->sport_info.label_info, "LOADING...");
     lv_obj_center(view->sport_info.label_info);
     lv_obj_add_flag(view->sport_info.label_info, LV_OBJ_FLAG_HIDDEN);
+
+    view->map.spinner = lv_spinner_create(root);
+    lv_obj_set_size(view->map.spinner, 64, 64);
+    lv_obj_center(view->map.spinner);
+    lv_obj_clear_flag(view->map.spinner, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_arc_width(view->map.spinner, 6, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(view->map.spinner, 6, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(view->map.spinner, COLOR_ORANGE, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(view->map.spinner, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(view->map.spinner, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_add_flag(view->map.spinner, LV_OBJ_FLAG_HIDDEN);
+    lv_spinner_set_anim_params(view->map.spinner, 1000, 200);
 
     const bool round = display.is_round != 0;
 
@@ -490,6 +636,8 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
     lv_obj_set_style_bg_color(level_box, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(level_box, LV_OPA_80, 0);
     lv_obj_set_style_radius(level_box, 8, 0);
+    view->controls.level_box = level_box;
+    lv_obj_add_event_cb(level_box, on_level_box_key, LV_EVENT_KEY, view);
 
     view->controls.zoom_label = lv_label_create(level_box);
     lv_obj_clear_flag(view->controls.zoom_label, LV_OBJ_FLAG_CLICKABLE);
@@ -515,6 +663,8 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
         lv_timer_set_repeat_count(view->controls.zoom_timer, 1);
         lv_timer_pause(view->controls.zoom_timer);
     }
+
+    view->map.poll_timer = lv_timer_create(on_frame_poll, MAP_FRAME_POLL_MS, view);
 }
 
 void livemap_view_set_position(livemap_view_t *view, double latitude, double longitude,
@@ -526,27 +676,65 @@ void livemap_view_set_position(livemap_view_t *view, double latitude, double lon
     view->map.last_longitude = longitude;
     view->map.has_position   = true;
 
-    int32_t pixel_x = 0;
-    int32_t pixel_y = 0;
-    map_coord_to_pixel(latitude, longitude, view->map.level, view->map.wgs84, &pixel_x, &pixel_y);
-    map_position_update(view, pixel_x, pixel_y);
+    map_coord_to_pixel(latitude, longitude, view->map.level, view->map.wgs84, &view->map.pixel_x,
+                       &view->map.pixel_y);
+    view->map.have_pixel = true;
+
+    if (!view->map.anchor_valid) {
+        anchor_set_to_current(view);
+        arrow_position_update(view);
+        map_position_update(view);
+        render_track(view);
+        return;
+    }
+
+    /* Anchor stays fixed while the marker remains inside the deadzone; only the
+     * arrow moves.  Once it leaves the deadzone the view recentres on it. */
+    const int32_t width    = lv_obj_get_width(view->map.cont);
+    const int32_t height   = lv_obj_get_height(view->map.cont);
+    const int32_t half     = (width < height ? width : height) / 2;
+    const int32_t deadzone = half * FOLLOW_DEADZONE_PERCENT / 100;
+    const int32_t dx       = view->map.pixel_x - view->map.anchor_x;
+    const int32_t dy       = view->map.pixel_y - view->map.anchor_y;
+    if (dx * dx + dy * dy > deadzone * deadzone) {
+        anchor_set_to_current(view);
+        arrow_position_update(view);
+        map_position_update(view);
+    } else {
+        arrow_position_update(view);
+    }
     render_track(view);
 }
 
 void livemap_view_set_loading_visible(livemap_view_t *view, bool visible)
 {
-    if (visible) {
-        lv_obj_clear_flag(view->sport_info.label_info, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(view->sport_info.label_info, LV_OBJ_FLAG_HIDDEN);
+    loading_visible(view, visible);
+    if (view->sport_info.label_info != NULL) {
+        if (visible) {
+            lv_obj_clear_flag(view->sport_info.label_info, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(view->sport_info.label_info, LV_OBJ_FLAG_HIDDEN);
+        }
     }
 }
 
 void livemap_view_delete(livemap_view_t *view)
 {
+    if (view->map.poll_timer != NULL) {
+        lv_timer_delete(view->map.poll_timer);
+        view->map.poll_timer = NULL;
+    }
     if (view->controls.zoom_timer != NULL) {
         lv_timer_delete(view->controls.zoom_timer);
         view->controls.zoom_timer = NULL;
+    }
+    if (view->map.loader != NULL) {
+        map_frame_loader_destroy(view->map.loader);
+        view->map.loader = NULL;
+    }
+    if (view->map.spinner != NULL) {
+        lv_obj_delete(view->map.spinner);
+        view->map.spinner = NULL;
     }
     if (view->controls.zoom_cont != NULL) {
         lv_obj_delete(view->controls.zoom_cont);

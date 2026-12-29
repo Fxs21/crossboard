@@ -7,6 +7,7 @@ idf_component_register(SRCS "main.c"
                             "hal_map.c"
                             "hal_power.c"
                             "hal_storage.c"
+                            "hal_thread.c"
                     INCLUDE_DIRS "."
                     PRIV_REQUIRES bsp xtrack
                     WHOLE_ARCHIVE)

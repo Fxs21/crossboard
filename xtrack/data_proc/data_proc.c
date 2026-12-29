@@ -14,6 +14,7 @@
 #include "hal/hal_mag.h"
 #include "hal/hal_power.h"
 #include "hal/hal_storage.h"
+#include "dp_sys_config.h"
 #include "log.h"
 #include "sport_status.h"
 

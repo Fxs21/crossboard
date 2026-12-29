@@ -1,5 +1,7 @@
 .vscode/
 .cache/
+__pycache__/
+*.pyc
 build/
 managed_components
 tmp/

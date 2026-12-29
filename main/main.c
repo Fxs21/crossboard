@@ -47,7 +47,9 @@ void app_main(void)
 
     lv_display_t *display = bsp_ui_get_lvgl_display(ui);
     lv_sysmon_hide_performance(display);
+#if LV_USE_MEM_MONITOR
     lv_sysmon_hide_memory(display);
+#endif
 
     lv_group_t *group = lv_group_get_default();
     if (group == NULL) {

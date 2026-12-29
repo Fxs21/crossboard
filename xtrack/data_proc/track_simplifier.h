@@ -29,12 +29,14 @@ struct track_simplifier_t {
     track_point_t *points; /**< Caller-owned output buffer */
     size_t capacity;       /**< Maximum number of output points */
     size_t count;          /**< Number of points currently in points */
-    double tolerance;      /**< Maximum deviation from the current segment */
+    double tolerance;      /**< Maximum deviation from the reference line */
 
     bool has_last;               /**< At least one input point has been seen */
+    bool has_ref;                /**< Reference line end point is set */
     bool overflowed;             /**< Output buffer ran out of space */
-    track_point_t segment_start; /**< Current segment start (last emitted point) */
-    track_point_t last;          /**< Most recent input point */
+    track_point_t segment_start; /**< Reference line start (last emitted point) */
+    track_point_t ref_line_end;  /**< Reference line end (last accepted point) */
+    track_point_t last;          /**< Most recent input point, for reversal check */
 };
 
 /**

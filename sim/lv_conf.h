@@ -27,8 +27,12 @@
 #define LV_USE_ASSERT_NULL 1
 #define LV_USE_ASSERT_MISC 1
 
-/* Map tiles are PNG files on the host; keep decoded tiles cached across redraws. */
-#define LV_USE_LODEPNG 1
+/* Offline map tiles are LVGL binary files (.bin, RGB565 + LZ4). The board
+ * uses the same format, so the simulator enables the same built-in decoder
+ * and LZ4 library; keep decoded tiles cached across redraws. */
+#define LV_USE_LODEPNG 0
+#define LV_BIN_DECODER_RAM_LOAD 1
+#define LV_USE_LZ4_INTERNAL 1
 #define LV_CACHE_DEF_SIZE (4 * 1024 * 1024)
 #define LV_IMAGE_HEADER_CACHE_DEF_CNT 32
 
@@ -40,6 +44,8 @@
 #endif
 
 #define LV_USE_LABEL       1
+#define LV_USE_ARC         1
+#define LV_USE_SPINNER     1
 #define LV_USE_BUTTON      1
 #define LV_USE_LINE        1
 #define LV_USE_ANIMATION   1
@@ -93,7 +99,6 @@
 #define LV_USE_SNAPSHOT 1
 
 #define LV_USE_THORVG_INTERNAL 0
-#define LV_USE_LZ4_INTERNAL 0
 
 #endif /*content enable*/
 #endif /*LV_CONF_H*/

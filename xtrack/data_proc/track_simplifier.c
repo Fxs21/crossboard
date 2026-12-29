@@ -66,6 +66,7 @@ void track_simplifier_push(track_simplifier_t *simplifier, double x, double y)
         simplifier->segment_start = point;
         simplifier->last          = point;
         simplifier->has_last      = true;
+        simplifier->has_ref       = false;
         emit_point(simplifier, &point);
         return;
     }
@@ -75,20 +76,30 @@ void track_simplifier_push(track_simplifier_t *simplifier, double x, double y)
     if (simplifier->tolerance <= 0.0) {
         simplifier->last          = point;
         simplifier->segment_start = point;
+        simplifier->has_ref       = false;
         emit_point(simplifier, &point);
         return;
     }
-    if (point_equals(&simplifier->segment_start, &simplifier->last)) {
-        simplifier->last = point;
+    if (!simplifier->has_ref) {
+        simplifier->ref_line_end = point;
+        simplifier->last         = point;
+        simplifier->has_ref      = true;
         return;
     }
 
+    /*
+     * The reference line is anchored between the last emitted point and the
+     * point that established the line, not the latest input point.  Using the
+     * latest input point here keeps rotating the line with every step and
+     * lets a curved track collapse to a handful of points.
+     */
     const double deviation =
-        distance_to_line(&simplifier->segment_start, &simplifier->last, &point);
+        distance_to_line(&simplifier->segment_start, &simplifier->ref_line_end, &point);
     if (deviation > simplifier->tolerance ||
-        direction_reversed(&simplifier->segment_start, &simplifier->last, &point)) {
+        direction_reversed(&simplifier->segment_start, &simplifier->ref_line_end, &point)) {
         emit_point(simplifier, &simplifier->last);
         simplifier->segment_start = simplifier->last;
+        simplifier->ref_line_end  = point;
     }
     simplifier->last = point;
 }
@@ -100,4 +111,5 @@ void track_simplifier_flush(track_simplifier_t *simplifier)
     }
     emit_point(simplifier, &simplifier->last);
     simplifier->segment_start = simplifier->last;
+    simplifier->has_ref       = false;
 }

@@ -328,7 +328,8 @@ static void on_will_appear(page_t *base)
     page_system_infos_t *page = (page_system_infos_t *)base;
     lv_group_t *group         = lv_group_get_default();
 
-    system_infos_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_BLACK);
+    /* SystemInfos has a black background; keep the status bar transparent so it blends in. */
+    system_infos_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_TRANSP);
     page->timer = lv_timer_create(on_timer, UPDATE_MS, page);
     if (page->timer != NULL) {
         lv_timer_ready(page->timer);

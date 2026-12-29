@@ -25,6 +25,11 @@ static int on_model_event(account_t *account, account_event_param_t *param)
             return ACCOUNT_ERR_SIZE;
         }
         memcpy(&model->sport_status, param->data, sizeof(model->sport_status));
+    } else if (strcmp(publisher, "SysConfig") == 0) {
+        if (param->size != sizeof(model->sys_config)) {
+            return ACCOUNT_ERR_SIZE;
+        }
+        memcpy(&model->sys_config, param->data, sizeof(model->sys_config));
     } else {
         return ACCOUNT_ERR_UNSUPPORTED;
     }
@@ -51,6 +56,9 @@ void livemap_model_init(livemap_model_t *model, data_center_t *data_center)
     if (!account_subscribe(model->account, "StatusBar")) {
         LOG_W(TAG, "cannot subscribe to StatusBar");
     }
+    if (!account_subscribe(model->account, "SysConfig")) {
+        LOG_W(TAG, "cannot subscribe to SysConfig");
+    }
 
     account_set_callback(model->account, on_model_event);
 }
@@ -71,6 +79,7 @@ int livemap_model_pull(livemap_model_t *model)
 
     account_pull(model->account, "GPS", &model->gps_info, sizeof(model->gps_info));
     account_pull(model->account, "SportStatus", &model->sport_status, sizeof(model->sport_status));
+    account_pull(model->account, "SysConfig", &model->sys_config, sizeof(model->sys_config));
     return ACCOUNT_OK;
 }
 

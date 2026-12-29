@@ -23,9 +23,18 @@ static void update_view(page_livemap_t *page)
     time_format_duration_ms(sport->single_time_ms, text, sizeof(text));
     lv_label_set_text(page->view.sport_info.label_time, text);
 
+    /*
+     * No valid fix: show the SysConfig default location, like upstream
+     * X-Track's LiveMapModel::GetGPS_Info() does.  The coordinates come from
+     * the SysConfig node, not from this page.
+     */
     const hal_gps_info_t *gps = &page->model.gps_info;
     if (gps->is_valid) {
         livemap_view_set_position(&page->view, gps->latitude, gps->longitude, gps->course);
+    } else if (page->model.sys_config.latitude != 0.0f ||
+               page->model.sys_config.longitude != 0.0f) {
+        livemap_view_set_position(&page->view, (double)page->model.sys_config.latitude,
+                                  (double)page->model.sys_config.longitude, 0.0f);
     }
 }
 
@@ -47,6 +56,40 @@ static void on_home_click(lv_event_t *event)
      * without animation, which is why the exit transition had disappeared.
      */
     pm_pop(page->manager);
+}
+
+static void zoom_group_attach(page_livemap_t *page)
+{
+    lv_group_t *group   = lv_group_get_default();
+    lv_obj_t *level_box = page->view.controls.level_box;
+    if (group == NULL || level_box == NULL) {
+        return;
+    }
+
+    /*
+     * The simulator turns the mouse wheel into encoder steps on the default
+     * group.  Focusing the level box and entering editing mode makes each
+     * wheel step send LV_KEY_LEFT/RIGHT to it, which zooms the map.
+     */
+    lv_group_remove_all_objs(group);
+    lv_group_add_obj(group, level_box);
+    lv_group_focus_obj(level_box);
+    lv_group_set_editing(group, true);
+}
+
+static void zoom_group_detach(page_livemap_t *page)
+{
+    lv_group_t *group   = lv_group_get_default();
+    lv_obj_t *level_box = page->view.controls.level_box;
+    if (group == NULL || level_box == NULL) {
+        return;
+    }
+    /* Remove only this page's object: the revealed page may already have
+     * rebuilt the default group with its own focus targets. */
+    if (lv_obj_get_group(level_box) == group) {
+        lv_group_set_editing(group, false);
+        lv_group_remove_obj(level_box);
+    }
 }
 
 static void on_load(page_t *base)
@@ -76,6 +119,8 @@ static void on_did_appear(page_t *base)
     if (page->timer != NULL) {
         lv_timer_ready(page->timer);
     }
+
+    zoom_group_attach(page);
 }
 
 static void on_will_disappear(page_t *base)
@@ -93,6 +138,7 @@ static void on_did_disappear(page_t *base)
 {
     page_livemap_t *page = (page_livemap_t *)base;
     livemap_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_TRANSP);
+    zoom_group_detach(page);
 }
 
 static void on_did_unload(page_t *base)
@@ -103,6 +149,7 @@ static void on_did_unload(page_t *base)
         lv_timer_delete(page->timer);
         page->timer = NULL;
     }
+    zoom_group_detach(page);
     livemap_model_deinit(&page->model);
     livemap_view_delete(&page->view);
 }

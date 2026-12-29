@@ -27,6 +27,7 @@ set(SIM_SRCS
     hal/hal_storage.c
     hal/hal_display.c
     hal/hal_sdl.c
+    hal/hal_thread.c
 )
 
 add_executable(lvgl-sim ${SIM_SRCS} ${XTRACK_APP_SRCS})
@@ -39,4 +40,5 @@ target_include_directories(lvgl-sim PRIVATE
 
 target_compile_definitions(lvgl-sim PRIVATE LV_CONF_INCLUDE_SIMPLE LV_KCONFIG_IGNORE LV_LVGL_H_INCLUDE_SIMPLE)
 
-target_link_libraries(lvgl-sim PRIVATE lvgl SDL2 m)
+find_package(Threads REQUIRED)
+target_link_libraries(lvgl-sim PRIVATE lvgl SDL2 m Threads::Threads)

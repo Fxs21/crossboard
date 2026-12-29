@@ -6,11 +6,11 @@
 #include <stdint.h>
 
 #include "data_proc/track_simplifier.h"
+#include "utils/map_frame.h"
 
-#define LIVEMAP_TILE_GRID        3
 #define LIVEMAP_LEVEL_MIN        12
 #define LIVEMAP_LEVEL_MAX        18
-#define LIVEMAP_LEVEL_DEFAULT    16
+#define LIVEMAP_LEVEL_DEFAULT    17
 #define LIVEMAP_ZOOM_DEBOUNCE_MS 220
 
 typedef struct livemap_view_t livemap_view_t;
@@ -29,18 +29,41 @@ struct livemap_view_t {
 
     struct {
         lv_obj_t *cont;
-        lv_obj_t *canvas;
-        lv_obj_t *tiles[LIVEMAP_TILE_GRID * LIVEMAP_TILE_GRID];
+        lv_obj_t *canvas;    /**< container holding the frame image and the track line */
+        lv_obj_t *frame_img; /**< lv_image drawing the decoded frame canvas */
         lv_obj_t *img_arrow;
         lv_obj_t *line_track;
-        int32_t tile_origin_x;
-        int32_t tile_origin_y;
-        bool tile_grid_valid;
+        lv_obj_t *spinner; /**< loading animation while the worker builds a frame */
+        lv_timer_t *poll_timer;
+        map_frame_loader_t *loader;
+        map_frame_t frame;        /**< displayed frame; pixels are owned by the loader */
+        lv_image_dsc_t frame_dsc; /**< descriptor handed to LVGL for the displayed canvas */
+        bool frame_valid;
+        int32_t pixel_x; /**< last computed GPS map pixel at the target level */
+        int32_t pixel_y;
+        bool have_pixel;
+        /* View anchor: the map pixel shown at screen centre. Pinned until the
+         * GPS marker leaves the follow deadzone, then moved to the marker. */
+        int32_t anchor_x;
+        int32_t anchor_y;
+        double anchor_latitude;
+        double anchor_longitude;
+        bool anchor_valid;
+        int cols;
+        int rows;
+        int32_t canvas_w;
+        int32_t canvas_h;
         bool wgs84;
-        int level;
+        int level; /**< target zoom level from the user */
         double last_latitude;
         double last_longitude;
         bool has_position;
+        /* Last request handed to the loader (dedupes repeated GPS ticks). */
+        int req_level;
+        int32_t req_origin_x;
+        int32_t req_origin_y;
+        bool req_pending;
+        bool req_valid;
     } map;
 
     struct {
@@ -51,6 +74,7 @@ struct livemap_view_t {
         lv_obj_t *zoom_out_btn;
         lv_obj_t *zoom_out_label;
         lv_obj_t *zoom_label;
+        lv_obj_t *level_box;
         lv_timer_t *zoom_timer;
         int pending_level;
     } controls;

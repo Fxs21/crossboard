@@ -22,6 +22,7 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/data_proc/dp_power.c"
     "${XTRACK_APP_DIR}/data_proc/dp_sport_status.c"
     "${XTRACK_APP_DIR}/data_proc/dp_storage.c"
+    "${XTRACK_APP_DIR}/data_proc/dp_sys_config.c"
     "${XTRACK_APP_DIR}/data_proc/dp_track.c"
     "${XTRACK_APP_DIR}/data_proc/gps_filter.c"
     "${XTRACK_APP_DIR}/data_proc/nmea_parser.c"
@@ -52,7 +53,9 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/resource/resource_pool.c"
 
     "${XTRACK_APP_DIR}/utils/ds/vector.c"
+    "${XTRACK_APP_DIR}/utils/map_bin_decode.c"
     "${XTRACK_APP_DIR}/utils/map_coord.c"
+    "${XTRACK_APP_DIR}/utils/map_frame.c"
     "${XTRACK_APP_DIR}/utils/time_format.c"
 )
 

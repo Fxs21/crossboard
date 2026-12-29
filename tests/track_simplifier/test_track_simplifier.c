@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -125,6 +126,35 @@ static bool test_direction_reversal_keeps_turn(void)
     return true;
 }
 
+static bool test_curved_track_keeps_arc(void)
+{
+    /* A closed circle must remain a round loop, not collapse to a few points. */
+    track_point_t points[128];
+    track_simplifier_t simplifier;
+    track_simplifier_init(&simplifier, points, 128, 1.5);
+
+    for (int degree = 0; degree < 360; degree += 2) {
+        const double angle = (double)degree * 3.14159265358979323846 / 180.0;
+        track_simplifier_push(&simplifier, 25.0 * cos(angle), 25.0 * sin(0.0 + angle));
+    }
+    track_simplifier_flush(&simplifier);
+
+    CHECK(simplifier.count >= 12);
+
+    /* Every emitted point stays on the circle and consecutive points stay close. */
+    for (size_t i = 0; i < simplifier.count; i++) {
+        const double radius = sqrt(points[i].x * points[i].x + points[i].y * points[i].y);
+        CHECK(radius > 24.9 && radius < 25.1);
+        if (i > 0) {
+            const double chord =
+                sqrt((points[i].x - points[i - 1].x) * (points[i].x - points[i - 1].x) +
+                     (points[i].y - points[i - 1].y) * (points[i].y - points[i - 1].y));
+            CHECK(chord < 10.0);
+        }
+    }
+    return true;
+}
+
 static bool test_duplicate_points_are_ignored(void)
 {
     track_point_t points[8];
@@ -210,6 +240,7 @@ int main(void)
         {"corner_is_kept", test_corner_is_kept},
         {"tolerance_boundary", test_tolerance_boundary},
         {"direction_reversal_keeps_turn", test_direction_reversal_keeps_turn},
+        {"curved_track_keeps_arc", test_curved_track_keeps_arc},
         {"duplicate_points_are_ignored", test_duplicate_points_are_ignored},
         {"zero_tolerance_emits_all_unique_points", test_zero_tolerance_emits_all_unique_points},
         {"buffer_capacity_and_overflow", test_buffer_capacity_and_overflow},
