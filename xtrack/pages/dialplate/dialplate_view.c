@@ -12,14 +12,21 @@
 #define COLOR_BTN_PRS lv_color_hex(0xbbbbbb)
 #define COLOR_FOCUS   lv_color_hex(0xff931e)
 
-#define PANEL_RADIUS      27
-#define BUTTON_RADIUS     9
-#define BUTTON_WIDTH      40
-#define BUTTON_HEIGHT     31
-#define BUTTON_GAP        80
-#define SUB_INFO_WIDTH    93
-#define SUB_INFO_HEIGHT   39
-#define BUTTON_ROW_HEIGHT 40
+#define PANEL_RADIUS         27
+#define BUTTON_RADIUS        9
+#define BUTTON_WIDTH         40
+#define BUTTON_HEIGHT        31
+#define BUTTON_GAP           80
+#define BUTTON_PRESS_W       45
+#define BUTTON_PRESS_H       25
+#define BUTTON_TRANS_MS      200
+#define SUB_INFO_WIDTH       93
+#define SUB_INFO_HEIGHT      39
+#define BUTTON_ROW_HEIGHT    40
+#define SUB_INFO_COUNT       4
+#define SUB_INFO_VALUE_LABEL "00"
+#define SPEED_LABEL_DEFAULT  "00"
+#define BUTTON_PRESS_DELAY   0
 
 /* Round panel geometry, designed for the 466 x 466 AuraS3 display. */
 #define ROUND_PANEL_WIDTH     310
@@ -31,6 +38,20 @@
 #define ROUND_BUTTON_TOP      334
 #define ROUND_SUB_INFO_WIDTH  104
 #define ROUND_SUB_INFO_HEIGHT 52
+#define ROUND_TOP_PAD_ROW     2
+#define RECT_INFO_HEIGHT      90
+#define RECT_INFO_TOP         106
+#define RECT_PANEL_HEIGHT     142
+#define RECT_SPEED_Y          63
+#define RECT_PANEL_Y          (-36)
+#define RECT_BUTTON_TOP       (RECT_INFO_TOP + RECT_INFO_HEIGHT)
+
+/* Timeline delays/sizes for the staggered entry. */
+#define ANIM_DURATION_MS     500
+#define ANIM_PANEL_DELAY_MS  200
+#define ANIM_BTN_FIRST_DELAY 500
+#define ANIM_BTN_STEP_MS     100
+#define ANIM_BTN_COUNT       3
 
 static const lv_font_t *get_font(const char *name)
 {
@@ -71,7 +92,7 @@ static void sub_info_create(lv_obj_t *parent, dialplate_sub_info_t *info, const 
     lv_obj_set_style_text_font(info->label_value,
                                get_font(round ? "bahnschrift_22" : "bahnschrift_17"), 0);
     lv_obj_set_style_text_color(info->label_value, lv_color_white(), 0);
-    lv_label_set_text(info->label_value, "00");
+    lv_label_set_text(info->label_value, SUB_INFO_VALUE_LABEL);
 
     info->label_unit = lv_label_create(info->cont);
     lv_obj_set_style_text_font(info->label_unit,
@@ -98,12 +119,13 @@ static lv_obj_t *button_create(lv_obj_t *parent, const char *image_name, int32_t
     lv_obj_set_style_bg_color(button, COLOR_BTN_PRS, LV_STATE_PRESSED);
     lv_obj_set_style_bg_color(button, COLOR_FOCUS, LV_STATE_FOCUSED);
     lv_obj_set_style_radius(button, BUTTON_RADIUS, 0);
-    lv_obj_set_style_width(button, 45, LV_STATE_PRESSED);
-    lv_obj_set_style_height(button, 25, LV_STATE_PRESSED);
+    lv_obj_set_style_width(button, BUTTON_PRESS_W, LV_STATE_PRESSED);
+    lv_obj_set_style_height(button, BUTTON_PRESS_H, LV_STATE_PRESSED);
 
     static lv_style_transition_dsc_t transition;
     static const lv_style_prop_t props[] = {LV_STYLE_WIDTH, LV_STYLE_HEIGHT, LV_STYLE_PROP_INV};
-    lv_style_transition_dsc_init(&transition, props, lv_anim_path_ease_out, 200, 0, NULL);
+    lv_style_transition_dsc_init(&transition, props, lv_anim_path_ease_out, BUTTON_TRANS_MS,
+                                 BUTTON_PRESS_DELAY, NULL);
     lv_obj_set_style_transition(button, &transition, LV_STATE_PRESSED);
     lv_obj_set_style_transition(button, &transition, LV_STATE_FOCUSED);
     lv_obj_update_layout(button);
@@ -113,8 +135,8 @@ static lv_obj_t *button_create(lv_obj_t *parent, const char *image_name, int32_t
 
 static void sub_info_grp_create(lv_obj_t *parent, dialplate_view_t *view, bool round)
 {
-    static const char *units[4] = {"AVG", "Time", "Trip", "Calorie"};
-    for (int i = 0; i < 4; i++) {
+    static const char *units[SUB_INFO_COUNT] = {"AVG", "Time", "Trip", "Calorie"};
+    for (int i = 0; i < SUB_INFO_COUNT; i++) {
         sub_info_create(parent, &view->bottom_info.grp[i], units[i], round);
     }
 }
@@ -134,7 +156,7 @@ static void top_info_create(lv_obj_t *root, dialplate_view_t *view, int32_t widt
     lv_obj_set_style_text_font(view->top_info.label_speed,
                                get_font(round ? "bahnschrift_90" : "bahnschrift_65"), 0);
     lv_obj_set_style_text_color(view->top_info.label_speed, lv_color_white(), 0);
-    lv_label_set_text(view->top_info.label_speed, "00");
+    lv_label_set_text(view->top_info.label_speed, SPEED_LABEL_DEFAULT);
 
     view->top_info.label_unit = lv_label_create(cont);
     lv_obj_set_style_text_font(view->top_info.label_unit,
@@ -146,7 +168,7 @@ static void top_info_create(lv_obj_t *root, dialplate_view_t *view, int32_t widt
         lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_row(cont, 2, 0);
+        lv_obj_set_style_pad_row(cont, ROUND_TOP_PAD_ROW, 0);
     } else {
         lv_obj_align(view->top_info.label_speed, LV_ALIGN_TOP_MID, 0, speed_y);
         lv_obj_align_to(view->top_info.label_unit, view->top_info.label_speed,
@@ -171,18 +193,18 @@ static void dialplate_view_create_rect(dialplate_view_t *view, lv_obj_t *root)
     lv_obj_t *cont = lv_obj_create(root);
     lv_obj_remove_style_all(cont);
     lv_obj_set_style_bg_color(cont, lv_color_black(), 0);
-    lv_obj_set_size(cont, LV_HOR_RES, 90);
-    lv_obj_align(cont, LV_ALIGN_TOP_MID, 0, 106);
+    lv_obj_set_size(cont, LV_HOR_RES, RECT_INFO_HEIGHT);
+    lv_obj_align(cont, LV_ALIGN_TOP_MID, 0, RECT_INFO_TOP);
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     view->bottom_info.cont = cont;
     sub_info_grp_create(cont, view, false);
 
-    top_info_create(root, view, LV_HOR_RES, 142, 63, false);
-    lv_obj_set_y(view->top_info.cont, -36);
+    top_info_create(root, view, LV_HOR_RES, RECT_PANEL_HEIGHT, RECT_SPEED_Y, false);
+    lv_obj_set_y(view->top_info.cont, RECT_PANEL_Y);
 
-    button_row_create(root, view, LV_HOR_RES, 106 + 90);
+    button_row_create(root, view, LV_HOR_RES, RECT_BUTTON_TOP);
 }
 
 static void dialplate_view_create_round(dialplate_view_t *view, lv_obj_t *root)
@@ -205,17 +227,45 @@ static void dialplate_view_create_round(dialplate_view_t *view, lv_obj_t *root)
 
 static void appear_timeline_add(lv_anim_timeline_t *timeline, lv_obj_t *obj,
                                 lv_anim_exec_xcb_t exec_cb, int32_t start, int32_t end,
-                                uint32_t start_time, uint16_t duration)
+                                uint32_t start_time)
 {
     lv_anim_t anim;
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, obj);
     lv_anim_set_exec_cb(&anim, exec_cb);
     lv_anim_set_values(&anim, start, end);
-    lv_anim_set_time(&anim, duration);
+    lv_anim_set_time(&anim, ANIM_DURATION_MS);
     lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
     lv_anim_set_early_apply(&anim, true);
     lv_anim_timeline_add(timeline, start_time, &anim);
+}
+
+static void appear_timeline_build(dialplate_view_t *view)
+{
+    view->anim_timeline = lv_anim_timeline_create();
+    if (view->anim_timeline == NULL) {
+        return;
+    }
+
+    /* Geometry is sampled before the timeline starts, because the first
+     * animations move the panels to their off-screen start positions. */
+    const int32_t top_y         = lv_obj_get_y(view->top_info.cont);
+    const int32_t info_y        = lv_obj_get_y(view->bottom_info.cont);
+    const int32_t button_height = lv_obj_get_height(view->btn_cont.btn_rec);
+
+    appear_timeline_add(view->anim_timeline, view->top_info.cont, anim_set_y,
+                        -lv_obj_get_height(view->top_info.cont), top_y, 0);
+    appear_timeline_add(view->anim_timeline, view->bottom_info.cont, anim_set_y,
+                        -lv_obj_get_height(view->bottom_info.cont), info_y, ANIM_PANEL_DELAY_MS);
+    appear_timeline_add(view->anim_timeline, view->bottom_info.cont, anim_set_opa, LV_OPA_TRANSP,
+                        LV_OPA_COVER, ANIM_PANEL_DELAY_MS);
+
+    lv_obj_t *buttons[ANIM_BTN_COUNT] = {view->btn_cont.btn_map, view->btn_cont.btn_rec,
+                                         view->btn_cont.btn_menu};
+    for (int i = 0; i < ANIM_BTN_COUNT; i++) {
+        appear_timeline_add(view->anim_timeline, buttons[i], anim_set_height, 0, button_height,
+                            ANIM_BTN_FIRST_DELAY + (uint32_t)i * ANIM_BTN_STEP_MS);
+    }
 }
 
 void dialplate_view_create(dialplate_view_t *view, lv_obj_t *root)
@@ -230,27 +280,7 @@ void dialplate_view_create(dialplate_view_t *view, lv_obj_t *root)
         dialplate_view_create_rect(view, root);
     }
 
-    view->anim_timeline = lv_anim_timeline_create();
-    if (view->anim_timeline == NULL) {
-        return;
-    }
-
-    const int32_t top_y         = lv_obj_get_y(view->top_info.cont);
-    const int32_t info_y        = lv_obj_get_y(view->bottom_info.cont);
-    const int32_t button_height = lv_obj_get_height(view->btn_cont.btn_rec);
-
-    appear_timeline_add(view->anim_timeline, view->top_info.cont, anim_set_y,
-                        -lv_obj_get_height(view->top_info.cont), top_y, 0, 500);
-    appear_timeline_add(view->anim_timeline, view->bottom_info.cont, anim_set_y,
-                        -lv_obj_get_height(view->bottom_info.cont), info_y, 200, 500);
-    appear_timeline_add(view->anim_timeline, view->bottom_info.cont, anim_set_opa, LV_OPA_TRANSP,
-                        LV_OPA_COVER, 200, 500);
-    appear_timeline_add(view->anim_timeline, view->btn_cont.btn_map, anim_set_height, 0,
-                        button_height, 500, 500);
-    appear_timeline_add(view->anim_timeline, view->btn_cont.btn_rec, anim_set_height, 0,
-                        button_height, 600, 500);
-    appear_timeline_add(view->anim_timeline, view->btn_cont.btn_menu, anim_set_height, 0,
-                        button_height, 700, 500);
+    appear_timeline_build(view);
 }
 
 void dialplate_view_appear_animation_start(dialplate_view_t *view)

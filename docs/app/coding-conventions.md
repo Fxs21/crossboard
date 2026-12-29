@@ -147,7 +147,7 @@ static account_t g_pool[MAX_ACCOUNTS];
 #pragma once
 ```
 
-## 代码风格 (对齐 `components/bsp` 的 Linux 内核式风格)
+## 代码风格 (对齐 `components/bsp`)
 
 - **函数短小, 单一职责**: 一个函数只做一件事; 超过约 60 行或嵌套超过 4 层的函数优先拆成 `static` 小函数 (如 `*_create_xxx` 分组建控件). 不以行数机械判定, 但长函数是需要解释的债务.
 - **注释写 why 不写 what**: 解释不变量, 时序原因, 硬件/平台限制或看起来反常的取舍; 不写复述代码的注释. 与代码同步维护, 删除过期注释.

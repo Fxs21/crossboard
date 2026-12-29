@@ -18,6 +18,9 @@
 
 #define TAG "page_manager"
 
+/* PageManager default duration; pm_set_global_anim() may override it. */
+#define PM_DEFAULT_ANIM_MS 500
+
 static page_t *pm_find_entry(page_manager_t *pm, const char *name)
 {
     for (int i = 0; i < pm->page_pool.count; i++) {
@@ -29,8 +32,37 @@ static page_t *pm_find_entry(page_manager_t *pm, const char *name)
     return NULL;
 }
 
-static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur, bool is_push,
-                         const page_stash_t *stash)
+/*
+ * Copy the caller's stash into the page before the stack or switch state is
+ * touched.  A failed allocation therefore leaves the manager usable and the
+ * stack unchanged.  Allocate first, then release the old buffer, so a size
+ * change failure does not lose the previous stash either.
+ */
+static bool pm_stash_store(page_t *page, const page_stash_t *stash)
+{
+    if (stash == NULL || stash->ptr == NULL || stash->size == 0) {
+        return true;
+    }
+
+    if (page->priv.stash.ptr != NULL && page->priv.stash.size == stash->size) {
+        memcpy(page->priv.stash.ptr, stash->ptr, stash->size);
+    } else {
+        void *buffer = malloc(stash->size);
+        if (!buffer) {
+            LOG_E(TAG, "stash alloc failed (%" PRIu32 " bytes) for Page(%s)", stash->size,
+                  page->name);
+            return false;
+        }
+        memcpy(buffer, stash->ptr, stash->size);
+        free(page->priv.stash.ptr);
+        page->priv.stash.ptr  = buffer;
+        page->priv.stash.size = stash->size;
+    }
+    LOG_I(TAG, "stash copied (%" PRIu32 " bytes) to Page(%s)", stash->size, page->name);
+    return true;
+}
+
+static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur, bool is_push)
 {
     if (!pm || !cur) {
         return false;
@@ -38,36 +70,6 @@ static bool pm_switch_to(page_manager_t *pm, page_t *prev, page_t *cur, bool is_
 
     pm->is_switch_req = true;
     pm->is_entering   = is_push;
-
-    /* Copy stash data to target page (X-Track: allocate + memcpy) */
-    if (stash != NULL && stash->ptr != NULL && stash->size > 0) {
-        void *buffer = NULL;
-
-        if (cur->priv.stash.ptr == NULL) {
-            buffer = malloc(stash->size);
-            if (!buffer) {
-                LOG_E(TAG, "stash alloc failed (%" PRIu32 " bytes)", stash->size);
-                return false;
-            }
-        } else if (cur->priv.stash.size == stash->size) {
-            /* Reuse existing buffer if size matches */
-            buffer = cur->priv.stash.ptr;
-        } else {
-            /* Size mismatch -- free and realloc */
-            free(cur->priv.stash.ptr);
-            cur->priv.stash.ptr = NULL;
-            buffer              = malloc(stash->size);
-            if (!buffer) {
-                LOG_E(TAG, "stash realloc failed (%" PRIu32 " bytes)", stash->size);
-                return false;
-            }
-        }
-
-        memcpy(buffer, stash->ptr, stash->size);
-        cur->priv.stash.ptr  = buffer;
-        cur->priv.stash.size = stash->size;
-        LOG_I(TAG, "stash copied (%" PRIu32 " bytes) to Page(%s)", stash->size, cur->name);
-    }
 
     /* is_entering: cur = target, prev = departing */
     cur->priv.anim.is_entering = true;
@@ -125,7 +127,7 @@ void pm_init(page_manager_t *pm)
     memset(pm, 0, sizeof(*pm));
     /* stack = NULL already from memset */
     pm->anim_type          = LOAD_ANIM_OVER_LEFT;
-    pm->anim_time          = 500;
+    pm->anim_time          = PM_DEFAULT_ANIM_MS;
     pm->anim_path          = lv_anim_path_ease_out;
     pm->root_default_style = NULL;
 }
@@ -156,8 +158,6 @@ void pm_install(page_manager_t *pm, page_t *page)
         return;
     }
 
-    /* Set the name on the page so it's available during lifecycle */
-    page->name    = name;
     page->manager = pm;
 
     LOG_I(TAG, "Page(%s) installed", name);
@@ -228,13 +228,17 @@ bool pm_push(page_manager_t *pm, const char *name, const page_stash_t *stash)
         }
     }
 
+    if (!pm_stash_store(page, stash)) {
+        return false;
+    }
+
     page_t *prev = STACK_TOP(pm->stack);
 
     STACK_PUSH(pm->stack, page);
 
     LOG_I(TAG, "Page(%s) push >> (stash=%s)", name, stash ? "yes" : "no");
 
-    return pm_switch_to(pm, prev, page, true, stash);
+    return pm_switch_to(pm, prev, page, true);
 }
 
 bool pm_pop(page_manager_t *pm)
@@ -266,7 +270,7 @@ bool pm_pop(page_manager_t *pm)
 
     LOG_I(TAG, "Page(%s) pop <<", old->name);
 
-    pm_switch_to(pm, old, cur, false, NULL);
+    pm_switch_to(pm, old, cur, false);
     return true;
 }
 
@@ -294,6 +298,10 @@ bool pm_replace(page_manager_t *pm, const char *name, const page_stash_t *stash)
         return false;
     }
 
+    if (!pm_stash_store(page, stash)) {
+        return false;
+    }
+
     page_t *old = STACK_TOP(pm->stack);
 
     if (old) {
@@ -306,7 +314,7 @@ bool pm_replace(page_manager_t *pm, const char *name, const page_stash_t *stash)
 
     LOG_I(TAG, "Page(%s) replace (stash=%s)", name, stash ? "yes" : "no");
 
-    return pm_switch_to(pm, old, page, true, stash);
+    return pm_switch_to(pm, old, page, true);
 }
 
 bool pm_back_home(page_manager_t *pm)
@@ -339,33 +347,13 @@ bool pm_back_home(page_manager_t *pm)
                 p->vtable.on_did_disappear(p);
             }
         }
-
-        if (p->vtable.on_unload) {
-            p->vtable.on_unload(p);
-        }
-
-        /* Free stash memory if present */
-        if (p->priv.stash.ptr) {
-            free(p->priv.stash.ptr);
-            p->priv.stash.ptr  = NULL;
-            p->priv.stash.size = 0;
-        }
-
-        if (p->root) {
-            lv_obj_del_async(p->root);
-            p->root = NULL;
-        }
-        p->priv.is_cached = false;
-        if (p->vtable.on_did_unload) {
-            p->vtable.on_did_unload(p);
-        }
-        p->priv.state = PAGE_STATE_IDLE;
+        pm_page_unload(p);
     }
 
     page_t *home = STACK_TOP(pm->stack);
 
     LOG_I(TAG, "back_home -> Page(%s)", home->name);
 
-    pm_switch_to(pm, NULL, home, false, NULL);
+    pm_switch_to(pm, NULL, home, false);
     return true;
 }

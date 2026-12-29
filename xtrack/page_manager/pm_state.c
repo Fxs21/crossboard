@@ -117,33 +117,36 @@ static void exec_did_disappear(page_t *page)
     }
 }
 
-static void exec_unload(page_t *page)
+static void stash_release(page_t *page)
 {
-    LOG_I(TAG, "Page(%s) unload", page->name);
-
-    if (page->vtable.on_unload) {
-        page->vtable.on_unload(page);
-    }
-
-    /* Free stash memory if present */
     if (page->priv.stash.ptr) {
         free(page->priv.stash.ptr);
         page->priv.stash.ptr  = NULL;
         page->priv.stash.size = 0;
     }
+}
 
+void pm_page_unload(page_t *page)
+{
+    if (page->vtable.on_unload) {
+        page->vtable.on_unload(page);
+    }
+    stash_release(page);
     if (page->root) {
         lv_obj_del_async(page->root);
         page->root = NULL;
     }
-
     page->priv.is_cached = false;
-
     if (page->vtable.on_did_unload) {
         page->vtable.on_did_unload(page);
     }
-
     page->priv.state = PAGE_STATE_IDLE;
+}
+
+static void exec_unload(page_t *page)
+{
+    LOG_I(TAG, "Page(%s) unload", page->name);
+    pm_page_unload(page);
 }
 
 void pm_state_update(page_manager_t *pm, page_t *page)

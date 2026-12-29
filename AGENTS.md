@@ -28,7 +28,7 @@
 - 不承诺暴露每个芯片的完整能力.
 - 未经确认的硬件事实,slot layout,bus 时序或实验能力,不进入稳定公共 API.
 - App 层平台边界, 源清单和板侧 HAL 约束见 `docs/app/design.md` §3.
-- App 层代码风格对齐 `components/bsp` 的 Linux 内核式风格: 函数短小且单一职责 (超过约 60 行先考虑拆分), 注释写 why 不写 what, 避免过度抽象, 模块边界清晰; 头文件只暴露必要接口 (实现细节 static, 内部结构体不透明); 编译器警告清零 (不许用压警告了事); 常量一律 `#define` 或 `enum`, 不留魔法数字. 详见 `docs/app/coding-conventions.md`.
+- App 层代码风格对齐 `components/bsp` 风格: 详见 `docs/app/coding-conventions.md`.
 
 ## 4. Driver 与 Board Port 约束
 

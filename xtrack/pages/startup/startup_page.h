@@ -24,4 +24,4 @@ typedef struct page_startup_t {
 } page_startup_t;
 
 /** Initialise the startup page (Presenter) */
-void page_startup_init(page_startup_t *p, data_center_t *dc);
+void page_startup_init(page_startup_t *p);

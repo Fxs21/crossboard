@@ -61,7 +61,7 @@ void app_init(void)
     pm_set_root_default_style(&g_pm, &root_style);
 
     static page_startup_t startup;
-    page_startup_init(&startup, g_data_center);
+    page_startup_init(&startup);
     pm_install(&g_pm, &startup.base);
 
     static page_dialplate_t dialplate;

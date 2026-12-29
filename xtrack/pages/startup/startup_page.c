@@ -17,7 +17,10 @@
 #include "app.h"
 #include "log.h"
 
-#define TAG "startup"
+#define TAG              "startup"
+#define STARTUP_TIMER_MS 2000
+#define FADE_MS          500
+#define FADE_DELAY_MS    1500
 
 static void on_timer_cb(lv_timer_t *timer)
 {
@@ -39,7 +42,7 @@ static void on_load(page_t *page)
     startup_view_create(&p->view, page->root);
 
     /* One-shot timer: 2s then auto-replace */
-    lv_timer_t *timer = lv_timer_create(on_timer_cb, 2000, page);
+    lv_timer_t *timer = lv_timer_create(on_timer_cb, STARTUP_TIMER_MS, page);
     lv_timer_set_repeat_count(timer, 1);
 }
 
@@ -58,7 +61,7 @@ static void on_did_appear(page_t *page)
     /* Fade out root after 1.5s delay, taking 500ms.
      * This runs in parallel with the 2s one-shot timer.
      * Whichever finishes first is fine -- Replace() handles it. */
-    lv_obj_fade_out(page->root, 500, 1500);
+    lv_obj_fade_out(page->root, FADE_MS, FADE_DELAY_MS);
 }
 
 static void on_did_disappear(page_t *page)
@@ -85,10 +88,8 @@ static const page_vtable_t startup_vtable = {
     .on_unload        = on_unload,
 };
 
-void page_startup_init(page_startup_t *p, data_center_t *dc)
+void page_startup_init(page_startup_t *p)
 {
-    (void)dc; /* used later in on_load via g_data_center */
-
     page_init(&p->base, "Startup", startup_vtable);
 
     /* Match X-Track: no cache, no entry animation */

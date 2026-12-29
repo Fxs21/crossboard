@@ -16,6 +16,9 @@
 
 #define TAG "page_manager"
 
+#define PM_ANIM_TIME_DEFAULT 300
+#define PM_ANIM_TIME_MIN     1
+
 load_anim_t page_anim_type(page_t *page)
 {
     if (page->priv.anim.override.active) {
@@ -29,7 +32,7 @@ uint16_t page_anim_time(page_t *page)
     if (page->priv.anim.override.active && page->priv.anim.override.anim_time > 0) {
         return page->priv.anim.override.anim_time;
     }
-    return page->manager->anim_time ? page->manager->anim_time : 300;
+    return page->manager->anim_time ? page->manager->anim_time : PM_ANIM_TIME_DEFAULT;
 }
 
 lv_anim_path_cb_t page_anim_path(page_t *page)
@@ -243,20 +246,59 @@ static void on_anim_finish(lv_anim_t *a)
     }
 }
 
+/* Skip animation and advance the page directly to the state the animation
+ * would have reached; used for NONE/unknown/zero-distance animations. */
+static void pm_anim_skip(page_t *page, page_manager_t *pm, bool clear_switch)
+{
+    if (page->priv.anim.is_entering) {
+        page->priv.state = PAGE_STATE_DID_APPEAR;
+    } else {
+        page->priv.state = PAGE_STATE_DID_DISAPPEAR;
+    }
+    pm_state_update(pm, page);
+    if (clear_switch) {
+        pm->is_switch_req = false;
+    }
+}
+
+static void pm_anim_pick_values(const pm_anim_attr_t *attr, bool is_push, bool page_enters,
+                                int32_t *out_start, int32_t *out_end)
+{
+    if (is_push) {
+        *out_start = page_enters ? attr->push_enter_start : attr->push_exit_start;
+        *out_end   = page_enters ? attr->push_enter_end : attr->push_exit_end;
+    } else {
+        *out_start = page_enters ? attr->pop_enter_start : attr->pop_exit_start;
+        *out_end   = page_enters ? attr->pop_enter_end : attr->pop_exit_end;
+    }
+}
+
+static int32_t abs_i32(int32_t v)
+{
+    return v < 0 ? -v : v;
+}
+
+/* Shorten the duration proportionally when a drag-to-pop starts part way. */
+static uint16_t pm_anim_scaled_time(uint16_t full_time, int32_t full_dist, int32_t start_val,
+                                    int32_t end_val)
+{
+    const int32_t rem_dist = end_val - start_val;
+    const int32_t full     = abs_i32(full_dist);
+    const int32_t rem      = abs_i32(rem_dist);
+    if (full == 0 || rem >= full) {
+        return full_time;
+    }
+    const uint32_t scaled = (uint32_t)(((uint64_t)full_time * (uint32_t)rem) / (uint32_t)full);
+    return scaled > 0 ? (uint16_t)scaled : PM_ANIM_TIME_MIN;
+}
+
 void pm_anim_start(page_t *page)
 {
     page_manager_t *pm = page->manager;
     load_anim_t atype  = page_anim_type(page);
 
     if (atype == LOAD_ANIM_NONE) {
-        /* No animation -- proceed directly */
-        if (page->priv.anim.is_entering) {
-            page->priv.state = PAGE_STATE_DID_APPEAR;
-        } else {
-            page->priv.state = PAGE_STATE_DID_DISAPPEAR;
-        }
-        pm_state_update(pm, page);
-        pm->is_switch_req = false;
+        pm_anim_skip(page, pm, true);
         LOG_I(TAG, "---- Page switch finished (no anim) ----");
         return;
     }
@@ -267,63 +309,30 @@ void pm_anim_start(page_t *page)
 
     pm_anim_attr_t attr;
     if (!pm_get_anim_attr(atype, w, h, &attr)) {
-        /* Unknown type -- skip anim */
-        if (page->priv.anim.is_entering) {
-            page->priv.state = PAGE_STATE_DID_APPEAR;
-        } else {
-            page->priv.state = PAGE_STATE_DID_DISAPPEAR;
-        }
-        pm_state_update(pm, page);
-        pm->is_switch_req = false;
+        pm_anim_skip(page, pm, true);
         LOG_W(TAG, "Unknown anim type %d, switch cleared", atype);
         return;
     }
 
-    /* Determine which value pair to use based on push/pop and entering/exiting */
-    bool is_push     = pm->is_entering;
-    bool page_enters = page->priv.anim.is_entering;
+    const bool is_push     = pm->is_entering;
+    const bool page_enters = page->priv.anim.is_entering;
+    int32_t start_val      = 0;
+    int32_t end_val        = 0;
+    pm_anim_pick_values(&attr, is_push, page_enters, &start_val, &end_val);
 
-    int32_t start_val, end_val;
-
-    if (is_push) {
-        if (page_enters) {
-            start_val = attr.push_enter_start;
-            end_val   = attr.push_enter_end;
-        } else {
-            start_val = attr.push_exit_start;
-            end_val   = attr.push_exit_end;
-        }
-    } else {
-        if (page_enters) {
-            start_val = attr.pop_enter_start;
-            end_val   = attr.pop_enter_end;
-        } else {
-            start_val = attr.pop_exit_start;
-            end_val   = attr.pop_exit_end;
-        }
-    }
-
-    /* If this is a pop-exit triggered by drag, start from the drag
-     * position instead of snapping back to the animation's default start. */
-    lv_coord_t orig_start = start_val;
-    lv_coord_t drag_start = page->priv.drag.exit_pos;
-    if (!page_enters && !is_push && drag_start != 0) {
+    /* If this is a pop-exit triggered by drag, start from the drag position
+     * instead of snapping back to the animation's default start. */
+    const int32_t orig_start = start_val;
+    if (!page_enters && !is_push && page->priv.drag.exit_pos != 0) {
+        start_val                = page->priv.drag.exit_pos;
         page->priv.drag.exit_pos = 0; /* consume */
-        start_val                = drag_start;
     }
 
     if (start_val == end_val) {
-        /* No visual change -- skip LVGL animation, advance state */
-        if (page_enters) {
-            page->priv.state = PAGE_STATE_DID_APPEAR;
-        } else {
-            page->priv.state = PAGE_STATE_DID_DISAPPEAR;
-        }
-        pm_state_update(pm, page);
+        pm_anim_skip(page, pm, false);
         return;
     }
 
-    /* Actually animate */
     lv_anim_exec_xcb_t setter;
     if (attr.is_slide) {
         setter = attr.is_hor ? pm_set_x : pm_set_y;
@@ -331,7 +340,8 @@ void pm_anim_start(page_t *page)
         setter = pm_set_opa;
     }
 
-    /* Set initial position */
+    /* Set initial position before starting the animation so the first frame
+     * does not flash at the previous position. */
     setter(page->root, start_val);
 
     lv_anim_t a;
@@ -339,25 +349,15 @@ void pm_anim_start(page_t *page)
     lv_anim_set_var(&a, page->root);
     lv_anim_set_exec_cb(&a, setter);
     lv_anim_set_values(&a, start_val, end_val);
-
-    uint16_t full_time = page_anim_time(page);
-    int32_t full_dist  = end_val - orig_start;
-    int32_t rem_dist   = end_val - start_val;
-    if (full_dist != 0) {
-        uint32_t full_abs = (uint32_t)(full_dist < 0 ? -full_dist : full_dist);
-        uint32_t rem_abs  = (uint32_t)(rem_dist < 0 ? -rem_dist : rem_dist);
-        if (rem_abs < full_abs) {
-            full_time = (uint16_t)((int64_t)full_time * rem_abs / full_abs);
-        }
-    }
-    lv_anim_set_time(&a, full_time);
-
+    lv_anim_set_time(
+        &a, pm_anim_scaled_time(page_anim_time(page), end_val - orig_start, start_val, end_val));
     lv_anim_set_path_cb(&a, page_anim_path(page));
     lv_anim_set_ready_cb(&a, on_anim_finish);
     lv_anim_set_user_data(&a, page);
-    /* Mark busy BEFORE starting the animation.  If LVGL fires the
-     * ready callback synchronously, the callback will decrement
-     * busy_count and we must not re-increment it afterwards. */
+
+    /* Mark busy BEFORE starting the animation.  If LVGL fires the ready
+     * callback synchronously, the callback will decrement busy_count and we
+     * must not re-increment it afterwards. */
     page->priv.anim.is_busy = true;
     pm->busy_count++;
 

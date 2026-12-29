@@ -12,6 +12,15 @@
 #define TAG       "system_infos"
 #define UPDATE_MS 1000
 
+#define CARD_TEXT_CHARS 192
+#define TIME_TEXT_CHARS 32
+#define UPTIME_CHARS    24
+#define FIELD_CHARS     16
+#define SIZE_CHARS      24
+#define VOLTAGE_DIV     1000.0
+#define PERCENT_MAX     100
+#define FORMAT_KM       1000.0f
+
 #define XTRACK_STRINGIFY_(x) #x
 #define XTRACK_STRINGIFY(x)  XTRACK_STRINGIFY_(x)
 
@@ -115,7 +124,7 @@ static void format_millivolts(int32_t millivolts, char *out, size_t out_size)
         snprintf(out, out_size, "N/A");
         return;
     }
-    snprintf(out, out_size, "%0.2f V", (double)millivolts / 1000.0);
+    snprintf(out, out_size, "%0.2f V", (double)millivolts / VOLTAGE_DIV);
 }
 
 static void format_bytes(uint64_t bytes, char *out, size_t out_size)
@@ -174,21 +183,52 @@ static void format_storage(char *out, size_t out_size, const hal_storage_info_t 
         return;
     }
 
-    char size[24];
-    char free_size[24];
+    char size[SIZE_CHARS];
+    char free_size[SIZE_CHARS];
     format_bytes(storage->total_bytes, size, sizeof(size));
     format_bytes(storage->free_bytes, free_size, sizeof(free_size));
     snprintf(out, out_size, "OK\n%s\n%s\n%s\n%s", size, free_size, storage_type_text(storage->type),
              storage_fs_text(storage->fs_type));
 }
 
+static void format_power_usage(const hal_power_info_t *power, char *out, size_t out_size)
+{
+    if (!power->valid || !power->battery_present || power->percent < 0 ||
+        power->percent > PERCENT_MAX) {
+        snprintf(out, out_size, "N/A");
+        return;
+    }
+    snprintf(out, out_size, "%d%%", (int)power->percent);
+}
+
+static void format_power_usb(const hal_power_info_t *power, char *out, size_t out_size)
+{
+    if (!power->usb_present) {
+        snprintf(out, out_size, "NONE");
+        return;
+    }
+    format_millivolts(power->vbus_voltage_mv, out, out_size);
+}
+
+static void format_power_temperature(const hal_power_info_t *power, char *out, size_t out_size)
+{
+    if (!power->pmu_temp_valid) {
+        snprintf(out, out_size, "N/A");
+        return;
+    }
+    const int32_t temp  = power->pmu_temp_c_x10;
+    const char *sign    = temp < 0 ? "-" : "";
+    const int32_t abs_t = temp < 0 ? -temp : temp;
+    snprintf(out, out_size, "%s%d.%d C", sign, (int)(abs_t / 10), (int)(abs_t % 10));
+}
+
 static void format_power(char *out, size_t out_size, const hal_power_info_t *power)
 {
-    char usage[16];
-    char voltage[16];
-    char usb[16];
-    char system[16];
-    char temperature[16];
+    char usage[FIELD_CHARS];
+    char voltage[FIELD_CHARS];
+    char usb[FIELD_CHARS];
+    char system[FIELD_CHARS];
+    char temperature[FIELD_CHARS];
 
     if (!power->valid) {
         snprintf(usage, sizeof(usage), "N/A");
@@ -197,106 +237,114 @@ static void format_power(char *out, size_t out_size, const hal_power_info_t *pow
         snprintf(system, sizeof(system), "N/A");
         snprintf(temperature, sizeof(temperature), "N/A");
     } else {
-        if (power->battery_present && power->percent >= 0 && power->percent <= 100) {
-            snprintf(usage, sizeof(usage), "%d%%", (int)power->percent);
-        } else {
-            snprintf(usage, sizeof(usage), "N/A");
-        }
+        format_power_usage(power, usage, sizeof(usage));
         if (power->battery_present) {
             format_millivolts(power->voltage_mv, voltage, sizeof(voltage));
         } else {
             snprintf(voltage, sizeof(voltage), "N/A");
         }
-        if (power->usb_present) {
-            format_millivolts(power->vbus_voltage_mv, usb, sizeof(usb));
-        } else {
-            snprintf(usb, sizeof(usb), "NONE");
-        }
+        format_power_usb(power, usb, sizeof(usb));
         format_millivolts(power->system_voltage_mv, system, sizeof(system));
-        if (power->pmu_temp_valid) {
-            const int32_t temp  = power->pmu_temp_c_x10;
-            const char *sign    = temp < 0 ? "-" : "";
-            const int32_t abs_t = temp < 0 ? -temp : temp;
-            snprintf(temperature, sizeof(temperature), "%s%d.%d C", sign, (int)(abs_t / 10),
-                     (int)(abs_t % 10));
-        } else {
-            snprintf(temperature, sizeof(temperature), "N/A");
-        }
+        format_power_temperature(power, temperature, sizeof(temperature));
     }
 
     snprintf(out, out_size, "%s\n%s\n%s\n%s\n%s\n%s\n%s", power_state_text(power),
              charge_state_text(power), usage, voltage, usb, system, temperature);
 }
 
-static void update_view(page_system_infos_t *page)
+static void update_sport(page_system_infos_t *page, char *buf, size_t buf_size)
 {
-    system_infos_model_t *model = &page->model;
-    char buf[192];
+    const sport_status_t *status = &page->model.sport_status;
+    char time_text[TIME_TEXT_CHARS];
+    time_format_duration_ms(status->total_time_ms, time_text, sizeof(time_text));
+    snprintf(buf, buf_size, "%0.2fkm\n%s\n%0.1fkm/h",
+             (double)(status->total_distance_m / FORMAT_KM), time_text,
+             (double)status->max_speed_kph);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_SPORT], buf);
+}
 
-    char time_text[32];
-    time_format_duration_ms(model->sport_status.total_time_ms, time_text, sizeof(time_text));
-    snprintf(buf, sizeof(buf), "%0.2fkm\n%s\n%0.1fkm/h",
-             (double)(model->sport_status.total_distance_m / 1000.0f), time_text,
-             (double)model->sport_status.max_speed_kph);
-    system_infos_view_set_data(&page->view.sport, buf);
-
-    if (model->gps_info.is_valid) {
-        snprintf(buf, sizeof(buf), "%0.6f\n%0.6f\n%0.2fm\nN/A\nN/A\n%0.1f deg\n%0.1fkm/h",
-                 model->gps_info.latitude, model->gps_info.longitude,
-                 (double)model->gps_info.altitude, (double)model->gps_info.course,
-                 (double)model->gps_info.speed);
+static void update_gps(page_system_infos_t *page, char *buf, size_t buf_size)
+{
+    const hal_gps_info_t *gps = &page->model.gps_info;
+    if (!gps->is_valid) {
+        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
     } else {
-        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
+        snprintf(buf, buf_size, "%0.6f\n%0.6f\n%0.2fm\nN/A\nN/A\n%0.1f deg\n%0.1fkm/h",
+                 gps->latitude, gps->longitude, (double)gps->altitude, (double)gps->course,
+                 (double)gps->speed);
     }
-    system_infos_view_set_data(&page->view.gps, buf);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_GPS], buf);
+}
 
-    if (model->mag_info.valid) {
-        snprintf(buf, sizeof(buf), "%0.1f deg\n%d\n%d\n%d", (double)model->mag_info.heading_deg,
-                 (int)model->mag_info.x, (int)model->mag_info.y, (int)model->mag_info.z);
+static void update_mag(page_system_infos_t *page, char *buf, size_t buf_size)
+{
+    const hal_mag_info_t *mag = &page->model.mag_info;
+    if (!mag->valid) {
+        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A");
     } else {
-        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A");
+        snprintf(buf, buf_size, "%0.1f deg\n%d\n%d\n%d", (double)mag->heading_deg, (int)mag->x,
+                 (int)mag->y, (int)mag->z);
     }
-    system_infos_view_set_data(&page->view.mag, buf);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_MAG], buf);
+}
 
-    if (model->imu_info.valid) {
-        char step[16];
-        if (model->imu_info.steps_valid) {
-            snprintf(step, sizeof(step), "%lu", (unsigned long)model->imu_info.steps);
+static void update_imu(page_system_infos_t *page, char *buf, size_t buf_size)
+{
+    const hal_imu_info_t *imu = &page->model.imu_info;
+    if (!imu->valid) {
+        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
+    } else {
+        char step[FIELD_CHARS];
+        if (imu->steps_valid) {
+            snprintf(step, sizeof(step), "%lu", (unsigned long)imu->steps);
         } else {
             snprintf(step, sizeof(step), "N/A");
         }
-        snprintf(buf, sizeof(buf), "%s\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f", step,
-                 (double)model->imu_info.accel_mps2_x, (double)model->imu_info.accel_mps2_y,
-                 (double)model->imu_info.accel_mps2_z, (double)model->imu_info.gyro_rads_x,
-                 (double)model->imu_info.gyro_rads_y, (double)model->imu_info.gyro_rads_z);
-    } else {
-        snprintf(buf, sizeof(buf), "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
+        snprintf(buf, buf_size, "%s\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f", step,
+                 (double)imu->accel_mps2_x, (double)imu->accel_mps2_y, (double)imu->accel_mps2_z,
+                 (double)imu->gyro_rads_x, (double)imu->gyro_rads_y, (double)imu->gyro_rads_z);
     }
-    system_infos_view_set_data(&page->view.imu, buf);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_IMU], buf);
+}
 
-    if (model->clock_info.valid) {
-        snprintf(buf, sizeof(buf), "%04u-%02u-%02u\n%02u:%02u:%02u",
-                 (unsigned)model->clock_info.year, (unsigned)model->clock_info.month,
-                 (unsigned)model->clock_info.day, (unsigned)model->clock_info.hour,
-                 (unsigned)model->clock_info.minute, (unsigned)model->clock_info.second);
+static void update_rtc(page_system_infos_t *page, char *buf, size_t buf_size)
+{
+    const hal_clock_info_t *clock = &page->model.clock_info;
+    if (!clock->valid) {
+        snprintf(buf, buf_size, "N/A\nN/A");
     } else {
-        snprintf(buf, sizeof(buf), "N/A\nN/A");
+        snprintf(buf, buf_size, "%04u-%02u-%02u\n%02u:%02u:%02u", (unsigned)clock->year,
+                 (unsigned)clock->month, (unsigned)clock->day, (unsigned)clock->hour,
+                 (unsigned)clock->minute, (unsigned)clock->second);
     }
-    system_infos_view_set_data(&page->view.rtc, buf);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_RTC], buf);
+}
 
-    format_power(buf, sizeof(buf), &model->power_info);
-    system_infos_view_set_data(&page->view.battery, buf);
-
-    format_storage(buf, sizeof(buf), &model->storage_info);
-    system_infos_view_set_data(&page->view.storage, buf);
-
-    char uptime[24];
+static void update_system(page_system_infos_t *page, char *buf, size_t buf_size)
+{
+    char uptime[UPTIME_CHARS];
     time_format_duration_ms((uint64_t)lv_tick_get(), uptime, sizeof(uptime));
-    snprintf(buf, sizeof(buf), "X-TRACK v2.7\ncrossboard\nv%u.%u.%u\n%s\n%s\n%s\n%s\n%s",
+    snprintf(buf, buf_size, "X-TRACK v2.7\ncrossboard\nv%u.%u.%u\n%s\n%s\n%s\n%s\n%s",
              (unsigned)LVGL_VERSION_MAJOR, (unsigned)LVGL_VERSION_MINOR,
              (unsigned)LVGL_VERSION_PATCH, uptime, COMPILER_NAME, COMPILER_VERSION, __DATE__,
              __TIME__);
-    system_infos_view_set_data(&page->view.system, buf);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_SYSTEM], buf);
+}
+
+static void update_view(page_system_infos_t *page)
+{
+    char buf[CARD_TEXT_CHARS];
+
+    update_sport(page, buf, sizeof(buf));
+    update_gps(page, buf, sizeof(buf));
+    update_mag(page, buf, sizeof(buf));
+    update_imu(page, buf, sizeof(buf));
+    update_rtc(page, buf, sizeof(buf));
+    format_power(buf, sizeof(buf), &page->model.power_info);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_BATTERY], buf);
+    format_storage(buf, sizeof(buf), &page->model.storage_info);
+    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_STORAGE], buf);
+    update_system(page, buf, sizeof(buf));
 }
 
 static void on_timer(lv_timer_t *timer)
@@ -316,9 +364,8 @@ static void on_load(page_t *base)
     system_infos_model_pull(&page->model);
     update_view(page);
 
-    system_infos_item_t *items = (system_infos_item_t *)&page->view.sport;
     for (int i = 0; i < SYSTEM_INFOS_ITEM_COUNT; i++) {
-        lv_obj_add_event_cb(items[i].icon, on_item_press, LV_EVENT_PRESSED, page);
+        lv_obj_add_event_cb(page->view.items[i].icon, on_item_press, LV_EVENT_PRESSED, page);
     }
     lv_obj_add_event_cb(base->root, on_root_click, LV_EVENT_CLICKED, page);
 }
@@ -344,9 +391,9 @@ static void on_will_appear(page_t *base)
     lv_obj_set_style_opa(base->root, LV_OPA_TRANSP, 0);
     lv_obj_fade_in(base->root, 300, 0);
 
-    page->last_focus = page->view.sport.icon;
+    page->last_focus = page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon;
     if (group != NULL) {
-        lv_group_focus_obj(page->view.sport.icon);
+        lv_group_focus_obj(page->last_focus);
     }
 }
 
@@ -355,9 +402,9 @@ static void on_did_appear(page_t *base)
     page_system_infos_t *page = (page_system_infos_t *)base;
     lv_group_t *group         = lv_group_get_default();
     if (group != NULL) {
-        lv_group_focus_obj(page->view.sport.icon);
+        lv_group_focus_obj(page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon);
     }
-    scroll_to_icon(page->view.sport.icon);
+    scroll_to_icon(page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon);
 }
 
 static void on_will_disappear(page_t *base)
