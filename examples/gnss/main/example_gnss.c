@@ -7,6 +7,7 @@
 //
 // 只有 DoerS3 贴了 GNSS 模组; AuraS3 走 unsupported stub, present=false.
 
+#include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
 

@@ -65,13 +65,16 @@ esp_err_t bsp_sdcard_open(bsp_sdcard_handle_t *handle_out)
 esp_err_t bsp_sdcard_close(bsp_sdcard_handle_t handle)
 {
     ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
-    s_sdcard_open = false;
-    esp_err_t first_err = ESP_OK;
     if (handle->card != NULL) {
-        first_err = bsp_sdcard_unmount(handle);
+        esp_err_t ret = bsp_sdcard_unmount(handle);
+        if (ret != ESP_OK) {
+            /* Keep the handle valid so the caller can retry the unmount. */
+            return ret;
+        }
     }
+    s_sdcard_open = false;
     free(handle);
-    return first_err;
+    return ESP_OK;
 }
 
 esp_err_t bsp_sdcard_mount(bsp_sdcard_handle_t handle, const char *mount_point)

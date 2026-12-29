@@ -44,6 +44,20 @@ FLAGS_COMPRESSED = 0x0008
 METHOD_LZ4 = 0x02       # LV_IMAGE_COMPRESS_LZ4
 
 
+def existing_tile_valid(path):
+    """A tile is skippable only if it is at least a full header and has the expected magic/dims."""
+    try:
+        if os.path.getsize(path) <= 24:
+            return False
+        with open(path, 'rb') as fp:
+            hdr = fp.read(12)
+        magic, cf, flags, w, h, stride, _ = struct.unpack('<BBHHHHH', hdr)
+        return (magic == MAGIC and cf == CF_RGB565 and flags == FLAGS_COMPRESSED and
+                w == TILE_SIZE and h == TILE_SIZE and stride == TILE_SIZE * 2)
+    except (OSError, struct.error):
+        return False
+
+
 def convert_one(src):
     """Return the .bin byte string for one 256x256 PNG tile."""
     import lz4.block
@@ -74,7 +88,7 @@ def convert_group(args):
         src = os.path.join(src_dir, name)
         dst = os.path.join(dst_dir, os.path.splitext(name)[0] + '.bin')
         try:
-            if not overwrite and os.path.exists(dst) and os.path.getsize(dst) > 24:
+            if not overwrite and existing_tile_valid(dst):
                 skip += 1
                 continue
             blob = convert_one(src)

@@ -1,6 +1,7 @@
 #include <stdint.h>
 
 #include "app.h"
+#include "bsp_backlight.h"
 #include "bsp_display.h"
 #include "bsp_ui.h"
 #include "esp_err.h"
@@ -13,7 +14,8 @@
 #define TAG "main"
 
 #define WARMUP_FRAMES     5
-#define FALLBACK_DELAY_MS 10
+#define FALLBACK_DELAY_MS     10
+#define FALLBACK_DELAY_MAX_MS 1000
 
 static void run_frames(bsp_ui_handle_t ui, int frames)
 {
@@ -23,6 +25,9 @@ static void run_frames(bsp_ui_handle_t ui, int frames)
         if (ret != ESP_OK) {
             ESP_LOGE(TAG, "process failed: %s", esp_err_to_name(ret));
             return;
+        }
+        if (delay_ms > FALLBACK_DELAY_MAX_MS) {
+            delay_ms = FALLBACK_DELAY_MS;
         }
         if (delay_ms > 0) {
             vTaskDelay(pdMS_TO_TICKS(delay_ms));
@@ -60,10 +65,15 @@ void app_main(void)
     }
 
     hal_init();
-    app_init();
+    if (!app_init()) {
+        ESP_LOGE(TAG, "app init failed");
+        (void)bsp_ui_close(ui);
+        return;
+    }
 
     run_frames(ui, WARMUP_FRAMES);
-    if (bsp_backlight_get_desc()->present) {
+    const bsp_backlight_desc_t *backlight_desc = bsp_backlight_get_desc();
+    if (backlight_desc != NULL && backlight_desc->present) {
         ret = bsp_ui_set_backlight(ui, 100);
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "backlight on failed: %s", esp_err_to_name(ret));
@@ -77,6 +87,9 @@ void app_main(void)
         if (ret != ESP_OK) {
             ESP_LOGE(TAG, "process failed: %s", esp_err_to_name(ret));
             break;
+        }
+        if (delay_ms > FALLBACK_DELAY_MAX_MS) {
+            delay_ms = FALLBACK_DELAY_MS;
         }
         if (delay_ms > 0) {
             vTaskDelay(pdMS_TO_TICKS(delay_ms));

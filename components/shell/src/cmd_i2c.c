@@ -43,6 +43,7 @@ static int run_i2c_scan(void)
         return 1;
     }
 
+    const size_t shown = found < I2C_SCAN_ADDR_CAPACITY ? found : I2C_SCAN_ADDR_CAPACITY;
     printf("i2c_scan: bsp default bus timeout=%" PRIu32 "ms\n", (uint32_t)BSP_I2C_SCAN_DEFAULT_TIMEOUT_MS);
     print_scan_header();
     for (uint8_t row = 0; row <= 0x70; row += 0x10) {
@@ -51,7 +52,7 @@ static int run_i2c_scan(void)
             uint8_t addr = row + col;
             if (addr < BSP_I2C_SCAN_FIRST_ADDR || addr > BSP_I2C_SCAN_LAST_ADDR) {
                 printf("   ");
-            } else if (address_found(addr, addresses, found)) {
+            } else if (address_found(addr, addresses, shown)) {
                 printf(" %02x", addr);
             } else {
                 printf(" --");

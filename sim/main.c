@@ -42,6 +42,7 @@
 #define REPLAY_START_TICK_MS 1000u
 #define REPLAY_STEP_MS       10u
 #define REPLAY_DEFAULT_MS    12000u
+#define SIM_SHOT_DEFAULT_DELAY_MS 6000u
 
 typedef struct {
     hal_display_info_t info;
@@ -76,10 +77,11 @@ static bool env_is_set(const char *name)
 
 static bool point_outside_circle(const lv_area_t *area, int32_t radius)
 {
+    /* LVGL areas are inclusive pixel rectangles; test the outer pixel corners. */
     const int32_t corners[4][2] = {
-        {area->x1 + 1, area->y1 + 1},
-        {area->x2, area->y1 + 1},
-        {area->x1 + 1, area->y2},
+        {area->x1, area->y1},
+        {area->x2, area->y1},
+        {area->x1, area->y2},
         {area->x2, area->y2},
     };
 
@@ -434,10 +436,8 @@ static bool write_ppm(const char *path)
     for (size_t i = 0; i < 3; i++) {
         snapshots[i] = lv_snapshot_take(layers[i], LV_COLOR_FORMAT_ARGB8888);
         if (snapshots[i] == NULL) {
-            if (i == 0) {
-                LOG_E(TAG, "screen snapshot failed");
-                goto done;
-            }
+            LOG_E(TAG, "LVGL layer %zu snapshot failed", i);
+            goto done;
         }
     }
 
@@ -483,11 +483,18 @@ static bool write_ppm(const char *path)
             }
 
             const uint8_t rgb[3] = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
-            fwrite(rgb, 1, sizeof(rgb), file);
+            if (fwrite(rgb, 1, sizeof(rgb), file) != sizeof(rgb)) {
+                LOG_E(TAG, "short write to %s", path);
+                (void)fclose(file);
+                goto done;
+            }
         }
     }
 
-    fclose(file);
+    if (fclose(file) != 0) {
+        LOG_E(TAG, "cannot close %s", path);
+        goto done;
+    }
     LOG_I(TAG, "screenshot written: %s", path);
     ok = true;
 
@@ -507,6 +514,9 @@ static uint32_t get_env_u32(const char *name, uint32_t fallback)
         return fallback;
     }
 
+    if (text[0] == '-') {
+        return fallback;
+    }
     char *end           = NULL;
     unsigned long value = strtoul(text, &end, 10);
     if (end == text || *end != '\0') {
@@ -538,7 +548,9 @@ static int run_replay(const char *status_path, uint32_t duration_ms)
     lv_sysmon_hide_memory(display);
     lv_display_delete_refr_timer(display);
 
-    app_init();
+    if (!app_init()) {
+        return 1;
+    }
 
     s_replay_status_file = fopen(status_path, "w");
     if (s_replay_status_file == NULL) {
@@ -564,9 +576,10 @@ static int run_replay(const char *status_path, uint32_t duration_ms)
         s_virtual_tick_ms += REPLAY_STEP_MS;
     }
 
+    bool ok = true;
     const char *ui_path = getenv("SIM_REPLAY_UI_OUT");
-    if (ui_path != NULL && ui_path[0] != '\0') {
-        (void)write_visible_labels(ui_path);
+    if (ui_path != NULL && ui_path[0] != '\0' && !write_visible_labels(ui_path)) {
+        ok = false;
     }
     fclose(s_replay_status_file);
     s_replay_status_file = NULL;
@@ -574,7 +587,7 @@ static int run_replay(const char *status_path, uint32_t duration_ms)
     s_headless_buffer = NULL;
 
     LOG_I(TAG, "replay done: %" PRIu32 " ms, output %s", duration_ms, status_path);
-    return 0;
+    return ok ? 0 : 1;
 }
 
 int main(void)
@@ -599,7 +612,9 @@ int main(void)
         lv_sysmon_show_memory(display);
     }
 
-    app_init();
+    if (!app_init()) {
+        return 1;
+    }
     if (s_bezel.info.is_round) {
         round_bezel_create();
     }
@@ -610,14 +625,12 @@ int main(void)
     }
 
     const char *shot_path = getenv("SIM_SHOT");
-    uint32_t shot_delay   = 6000;
-    if (getenv("SIM_SHOT_DELAY") != NULL) {
-        shot_delay = (uint32_t)atoi(getenv("SIM_SHOT_DELAY"));
-    }
+    const uint32_t shot_delay = get_env_u32("SIM_SHOT_DELAY", SIM_SHOT_DEFAULT_DELAY_MS);
 
     LOG_I(TAG, "LVGL simulator started (%ux%u, %s)", (unsigned)s_bezel.info.width,
           (unsigned)s_bezel.info.height, s_bezel.info.is_round ? "round" : "rect");
 
+    int exit_code = 0;
     while (true) {
         uint32_t delay = lv_timer_handler();
         if (delay == LV_NO_TIMER_READY) {
@@ -628,20 +641,25 @@ int main(void)
             report_render_statistics(lv_tick_get());
         }
         if (shot_path != NULL && lv_tick_get() >= shot_delay) {
+            clip_report_t report = {0};
             if (s_bezel.info.is_round) {
-                clip_report_t report = {0};
                 LOG_I(TAG, "round content report (radius %u)", (unsigned)(s_bezel.info.width / 2));
                 lv_obj_tree_walk(lv_screen_active(), print_clip_cb, &report);
                 lv_obj_tree_walk(lv_layer_top(), print_clip_cb, &report);
                 LOG_I(TAG, "leaf objects checked=%u clipped=%u", (unsigned)report.count,
                       (unsigned)report.clipped);
             }
-            (void)write_ppm(shot_path);
+            if (!write_ppm(shot_path)) {
+                exit_code = 1;
+            }
+            if (s_bezel.info.is_round && report.clipped != 0) {
+                exit_code = 1;
+            }
             break;
         }
         usleep(delay * 1000);
     }
 
     free(s_bezel.bezel_buffer);
-    return 0;
+    return exit_code;
 }

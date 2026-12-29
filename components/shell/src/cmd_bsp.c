@@ -184,8 +184,10 @@ static int cmd_bsp_info(int argc, char **argv)
                  (unsigned)camera->width, (unsigned)camera->height);
         printf("%-10s %-7s %s\n", "camera", yes_no(camera->present), detail);
     } else {
+        const bsp_board_info_t *board = bsp_board_get_info();
+        const bool doer = board != NULL && board->id == BSP_BOARD_ID_DOERS3;
         printf("%-10s %-7s %s\n", "camera", "no",
-               "not built: CONFIG_BSP_ENABLE_CAMERA=n");
+               doer ? "not built: CONFIG_BSP_ENABLE_CAMERA=n" : "unsupported on this board");
     }
 
     const bsp_rtc_desc_t *rtc = bsp_rtc_get_desc();
@@ -613,6 +615,12 @@ static int cmd_backlight(int argc, char **argv)
         return 1;
     }
 
+    uint32_t percent = 0;
+    if (!parse_u32(argv[2], 0, 100, &percent)) {
+        printf("backlight: invalid percent\n");
+        return 1;
+    }
+
     esp_err_t ret = ESP_OK;
     if (s_backlight == NULL) {
         ret = bsp_backlight_open(&s_backlight);
@@ -621,11 +629,6 @@ static int cmd_backlight(int argc, char **argv)
         }
     }
 
-    uint32_t percent = 0;
-    if (!parse_u32(argv[2], 0, 100, &percent)) {
-        printf("backlight: invalid percent\n");
-        return 1;
-    }
     ret = bsp_backlight_set_percent(s_backlight, (uint8_t)percent);
     if (ret == ESP_OK) {
         printf("backlight: %u%%\n", (unsigned)percent);
@@ -758,6 +761,27 @@ static int cmd_sd(int argc, char **argv)
         printf("sd: mounted\n");
     }
     return 0;
+}
+
+esp_err_t shell_bsp_cleanup(void)
+{
+    esp_err_t first_err = ESP_OK;
+    if (s_backlight != NULL) {
+        esp_err_t ret = bsp_backlight_close(s_backlight);
+        s_backlight = NULL;
+        if (ret != ESP_OK && first_err == ESP_OK) {
+            first_err = ret;
+        }
+    }
+    if (s_sd != NULL) {
+        (void)bsp_sdcard_unmount(s_sd);
+        esp_err_t ret = bsp_sdcard_close(s_sd);
+        s_sd = NULL;
+        if (ret != ESP_OK && first_err == ESP_OK) {
+            first_err = ret;
+        }
+    }
+    return first_err;
 }
 
 esp_err_t shell_register_bsp_commands(void)

@@ -24,9 +24,9 @@ extern page_manager_t g_pm;
 
 /**
  * @brief  Initialize the application
- * @retval None
+ * @retval true on success, false if the DataCenter could not be created
  * @note   Creates the DataCenter, registers built-in accounts,
  *         initializes the PageManager, and pushes the first page.
  *         Must be called AFTER lv_init() and hal_init().
  */
-void app_init(void);
+bool app_init(void);

@@ -1,7 +1,9 @@
 #include <stdlib.h>
 
+#include "bsp_backlight.h"
 #include "bsp_display.h"
 #include "bsp_display_internal.h"
+#include "bsp_touch.h"
 #include "bsp_ui.h"
 #include "esp_check.h"
 #include "esp_log.h"

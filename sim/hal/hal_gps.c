@@ -244,8 +244,16 @@ static bool parse_gpx_point(const char *line, double *latitude, double *longitud
     if (latitude_text == NULL || longitude_text == NULL) {
         return false;
     }
-    *latitude  = strtod(latitude_text, NULL);
-    *longitude = strtod(longitude_text, NULL);
+    char *lat_end = NULL;
+    char *lon_end = NULL;
+    const double lat = strtod(latitude_text, &lat_end);
+    const double lon = strtod(longitude_text, &lon_end);
+    if (lat_end == latitude_text || *lat_end != '"' || lon_end == longitude_text ||
+        *lon_end != '"') {
+        return false;
+    }
+    *latitude  = lat;
+    *longitude = lon;
     return true;
 }
 
@@ -436,6 +444,8 @@ static size_t find_sample(uint32_t elapsed_ms)
 
 static void fill_replay(uint32_t elapsed_ms, hal_gps_info_t *out_info)
 {
+    /* Replay intentionally holds the last sample after the recording ends;
+     * callers keep the 1 Hz integration running for a fixed replay duration. */
     const sim_gps_sample_t *sample = &s_samples[find_sample(elapsed_ms)];
     out_info->latitude             = sample->latitude;
     out_info->longitude            = sample->longitude;

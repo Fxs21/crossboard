@@ -23,14 +23,14 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
 | `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sys_config / sport_status / track, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_store.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖 LVGL |
 | `xtrack/pages/livemap/` | App | 地图页 (瓦片显示, 缩放, 轨迹绘制); `livemap_view_widgets.c` 放纯控件创建, `livemap_view.c` 放视图状态与更新逻辑 |
-| `xtrack/utils/` | App | `log.h`, `time_format.*`, `map_coord.*` (WGS84/GCJ-02 与瓦片像素转换), `ds/` (vector, dbl_buf) |
+| `xtrack/utils/` | App | `log.h`, `time_format.*`, `map_coord.*` (WGS84/GCJ-02 与瓦片像素转换), `ds/` (vector) |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
-| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h` 接口声明 + `hal_init.c` 统一入口 |
+| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h`, `hal_thread.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
 | `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_map.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储/离线地图, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `track_store`, `map_coord`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub, 离线地图为未接入 stub |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub, 离线地图从 `/sdcard/MAP` 读取 `.bin` 瓦片 (`main/hal_map.c`) |
 
 ## 3. 平台边界
 
@@ -45,7 +45,7 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 |---|---|---|
 | LVGL 来源 | `sim/third_party/lvgl` (submodule) | IDF 组件管理器拉的 `lvgl/lvgl` |
 | LVGL 配置 | `sim/lv_conf.h` | `sdkconfig` (Kconfig) |
-| 字体开关 | `lv_conf.h` 的 `LV_FONT_MONTSERRAT_*`;App 私有字库随源码编译 | `sdkconfig.defaults` (已开 LVGL 默认字体 14/16/32/48;App 私有字库随源码编译) |
+| 字体开关 | `lv_conf.h` 的 `LV_FONT_MONTSERRAT_*`;App 私有字库随源码编译 | `sdkconfig.defaults` (已开 LVGL 默认字体 12/16/18/32/48;App 私有字库随源码编译) |
 | 显示尺寸 | `SIM_WIDTH` / `SIM_HEIGHT` / `SIM_ROUND` (默认 466x466 圆屏) | `bsp_display_get_desc()` 的板级宽高 |
 
 所以"PC 上能编, 板子上编不过"的第一嫌疑永远是字体/功能开关不同源;App 用到的 LVGL 功能两边都要开.
@@ -64,7 +64,7 @@ App 不直接读板级宽高: `hal_display_get_info()` 返回 `width`, `height`,
 
 ### GPS 纯组件
 
-三个组件都不依赖 LVGL/DataCenter, 输入输出都由调用方提供, 便于主机单测和后续接到 HAL:
+四个组件都不依赖 LVGL/DataCenter, 输入输出都由调用方提供, 便于主机单测和后续接到 HAL:
 
 - `nmea_parser.*`: 流式解析原始字节, 支持任意两字母 talker 的 RMC/GGA, 校验和与字段合法性检查, 更新 `hal_gps_info_t`.
 - `gps_filter.*`: 只做有效性/卫星数状态分类 (`NO_FIX` / `UNSTABLE` / `FIXED`), 不做位置或速度平滑.
@@ -92,7 +92,7 @@ PC 模拟器和板侧共用同一套 LVGL 二进制瓦片 (`.bin`, RGB565 + LZ4)
 - 模拟器默认 GPS 圆轨迹中心设为武汉 (半径 100 m, 90 s 一圈, 约 25.1 km/h), 与默认地图匹配. 地图目录缺失时模拟器仍能启动, 地图页白底显示并记录警告.
 - 地图视图采用"锚点定格 + 自动跟随": 进入地图或首次定位时把当前 GPS 像素设为视图锚点 (画布中心), 之后只在锚点像素内移动箭头, 画布不随每个 GPS tick 平移; 当箭头离开以屏幕半径为基准的 30% 死区圆时才把锚点重置到当前位置并请求新一帧瓦片; 缩放时把锚点经纬度换算到新等级像素, 保持视图中心不变.
 - `hal_map` 是离线地图的平台接口: 模拟器 `sim/hal/hal_map.c` 读取主机文件, 板侧 `main/hal_map.c` 读取 SD 卡 `/sdcard/MAP`. `hal_map_decode_tile()` 由后台线程调用, 读 `.bin` + LZ4 解压到调用方 RGB565 缓冲; `hal_map_get_tile_path()` 保留原 LVGL 文件路径接口. 板侧 LVGL 仍启用内置 bin 解码器和 CLIB malloc (`CONFIG_LV_USE_LZ4_INTERNAL`, `CONFIG_LV_USE_CLIB_MALLOC`).
-- 地图页解码与显示分离: `utils/map_frame.c` 的 `map_frame_loader` 管理双 canvas 缓冲 (每块 `cols*256 x rows*256` RGB565, PSRAM), 通过 `hal_thread.h` 启动后台任务 (`xtrack/hal/hal_thread.h` 定义 `hal_thread_start` / `hal_thread_join` / `hal_thread_delay_ms`, 返回线程句柄; 板侧 `main/hal_thread.c` 封装 FreeRTOS 任务, 模拟器 `sim/hal/hal_thread.c` 封装 pthread). UI 线程在进入地图页/切级别/跨瓦片边界时只提交请求 (带代际号, 新请求覆盖旧请求) 并显示旋转加载动画, 旧画面保留; 后台每解 2 张瓦片让出 CPU, 完成后发布整帧, UI 定时器取帧并一次性切换 `lv_image` 源, 渲染回调里不再有 SD 读取和 LZ4 解压. 加载期间旧帧保持在屏 (画布位置和箭头都按当前显示帧的 level 换算, 不会因目标 level 的像素坐标变化而移出屏幕), 旋转动画叠加在旧帧之上, 整帧就绪后才一次切换; 不再出现加载时白底. 加载新帧期间画布仍以当前显示帧的 grid origin 定位, 新帧应用后再按新 origin 重新定位, 轨迹线始终与底图对齐.
+- 地图页解码与显示分离: `utils/map_frame.c` 的 `map_frame_loader` 管理双 canvas 缓冲 (每块 `cols*256 x rows*256` RGB565, PSRAM), 通过 `hal_thread.h` 启动后台任务 (`xtrack/hal/hal_thread.h` 定义 `hal_thread_start` / `hal_thread_join` / `hal_thread_delay_ms`, 返回线程句柄; 板侧 `main/hal_thread.c` 封装 FreeRTOS 任务, 模拟器 `sim/hal/hal_thread.c` 封装 pthread; 线程入口返回前发完成信号, `join` 等待信号再释放句柄, 不再轮询已自删的 TCB). UI 线程在进入地图页/切级别/跨瓦片边界时只提交请求 (带代际号, 新请求覆盖旧请求) 并显示旋转加载动画, 旧画面保留; 后台每解 2 张瓦片让出 CPU, 完成后发布整帧, UI 定时器取帧并一次性切换 `lv_image` 源, 渲染回调里不再有 SD 读取和 LZ4 解压. 加载期间旧帧保持在屏 (画布位置和箭头都按当前显示帧的 level 换算, 不会因目标 level 的像素坐标变化而移出屏幕), 旋转动画叠加在旧帧之上, 整帧就绪后才一次切换; 不再出现加载时白底. 加载新帧期间画布仍以当前显示帧的 grid origin 定位, 新帧应用后再按新 origin 重新定位, 轨迹线始终与底图对齐.
 - 网格尺寸按 `hal_display_get_info()` 动态计算: `cols = (width-1)/256 + 2`, `rows = (height-1)/256 + 2`; AuraS3 466x466 为 3x3 (9 张), DoerS3 320x240 为 3x2 (6 张), 模拟器同样按 `SIM_WIDTH`/`SIM_HEIGHT` 计算.
 - `hal_init()` 先挂载 SD 卡 (`hal_storage_init`) 再初始化地图 (`hal_map_init`). AuraS3 没有 GNSS: 地图页在无有效定位时显示 `SysConfig` 节点的默认位置, 与上游 X-Track 的 `LiveMapModel::GetGPS_Info()` 思路一致; 默认值 (`SYS_CONFIG_DEFAULT_LATITUDE` / `SYS_CONFIG_DEFAULT_LONGITUDE` = 30.5928, 114.3055, 武汉, 与离线地图数据集 `wuhan-level18` 匹配) 定义在 `xtrack/data_proc/dp_sys_config.h`, 页面本身不硬编码坐标. 后续可把该节点接到持久化配置.
 

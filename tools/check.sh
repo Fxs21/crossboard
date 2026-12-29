@@ -5,7 +5,11 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
 echo "== git diff whitespace check =="
-git diff --check
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git diff --check
+else
+    echo "not a git work tree, skipping git diff --check"
+fi
 
 echo
 echo "== old BSP symbol residue check =="
@@ -16,7 +20,9 @@ import sys
 
 scan_roots = [
     Path("components/bsp"),
+    Path("components/shell"),
     Path("main"),
+    Path("examples"),
 ]
 
 old_symbols = [
@@ -45,6 +51,14 @@ bad_public_types = [
     "qmi8658_",
     "pca9557_",
     "pcf85063_",
+    "ft6336_",
+    "cst9217_",
+    "tca9554_",
+    "axp2101_",
+    "es8311_",
+    "es7210_",
+    "i2c_master_bus_handle_t",
+    "esp_lcd_panel_io_handle_t",
 ]
 
 text_suffixes = {
@@ -58,6 +72,8 @@ text_suffixes = {
     ".yml",
     ".yaml",
     ".cmake",
+    ".sh",
+    ".py",
 }
 
 skip_dirs = {".git", "build", "managed_components"}
@@ -86,10 +102,14 @@ for root in scan_roots:
                 failed = True
 
 public_headers = Path("components/bsp/include")
+# bsp_i2c.h is the named escape hatch that legitimately exposes the native bus handle.
+allowed_public_types = {
+    "bsp_i2c.h": {"i2c_master_bus_handle_t"},
+}
 for path in iter_text_files(public_headers):
     text = path.read_text(errors="ignore")
     for symbol in bad_public_types:
-        if symbol in text:
+        if symbol in text and symbol not in allowed_public_types.get(path.name, set()):
             print(f"public BSP API leaks external/private type: {path}: {symbol}")
             failed = True
 
@@ -149,6 +169,7 @@ import sys
 # 平台差异只允许存在于 sim/ (PC 后端) 和 main/ (板侧后端).
 
 forbidden = [
+    (re.compile(r'#\s*include\s*[<"](nvs|nvs_flash|sdkconfig|lwip/[^>"]+|mdns|tcpip_adapter)[.>]'), "ESP-IDF component"),
     (re.compile(r'#\s*include\s*[<"]SDL'), "SDL"),
     (re.compile(r'#\s*include\s*[<"]esp_'), "ESP-IDF (esp_*)"),
     (re.compile(r'#\s*include\s*[<"]driver/'), "ESP-IDF driver/*"),
@@ -200,9 +221,9 @@ text_suffixes = {
     ".yaml",
     ".cmake",
     ".json",
+    ".py",
 }
 skip_dirs = {".git", ".cache", "build", "managed_components", "third_party", "tmp"}
-skip_prefixes = ("docs/code",)
 
 failed = False
 for path in sorted(Path(".").rglob("*")):
@@ -210,7 +231,7 @@ for path in sorted(Path(".").rglob("*")):
         continue
     if any(part in skip_dirs for part in path.parts):
         continue
-    if str(path).startswith(skip_prefixes):
+    if path.parts[:2] == ("docs", "code"):
         continue
     if path.name == "check.sh":
         continue
@@ -281,6 +302,12 @@ fi
 if [ "${CHECK_SIM:-0}" = "1" ]; then
     echo
     echo "== sim build =="
+    if [ -z "${CPATH:-}" ] && [ -d "$HOME/.local/sdl2-dev/usr/include" ]; then
+        export CPATH="$HOME/.local/sdl2-dev/usr/include"
+    fi
+    if [ -z "${LIBRARY_PATH:-}" ] && [ -d "$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu" ]; then
+        export LIBRARY_PATH="$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu"
+    fi
     cmake -S sim -B sim/build -G Ninja
     cmake --build sim/build
 fi

@@ -11,7 +11,9 @@
 // 单位: 加速度 m/s^2, 角速度 rad/s, 温度摄氏度. timestamp_ticks 是传感器
 // 样本计数, 不是时间单位 (速率等于配置的 ODR).
 
+#include <inttypes.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "bsp_imu.h"

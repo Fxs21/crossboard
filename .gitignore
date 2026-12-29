@@ -8,3 +8,8 @@ tmp/
 map/
 sdkconfig
 examples/*/dependencies.lock
+cross.md
+sdkconfig.old
+sdkconfig.generated
+sdkconfig.board.generated
+*.tmp

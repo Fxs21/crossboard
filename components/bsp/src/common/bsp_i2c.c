@@ -196,8 +196,7 @@ esp_err_t bsp_i2c_probe(uint8_t address, uint32_t timeout_ms)
 esp_err_t bsp_i2c_scan(uint8_t *addresses_out, size_t address_capacity,
                        size_t *count_out, uint32_t timeout_ms)
 {
-    ESP_RETURN_ON_FALSE(address_capacity == 0 || addresses_out != NULL,
-                        ESP_ERR_INVALID_ARG, TAG, "addresses is null");
+    ESP_RETURN_ON_FALSE(addresses_out != NULL, ESP_ERR_INVALID_ARG, TAG, "addresses is null");
     ESP_RETURN_ON_FALSE(count_out != NULL, ESP_ERR_INVALID_ARG, TAG, "count_out is null");
 
     *count_out = 0;
@@ -220,9 +219,5 @@ esp_err_t bsp_i2c_scan(uint8_t *addresses_out, size_t address_capacity,
     }
 
     *count_out = found;
-    esp_err_t release_ret = bsp_i2c_release();
-    if (release_ret != ESP_OK) {
-        return release_ret;
-    }
-    return found > address_capacity ? ESP_ERR_INVALID_SIZE : ESP_OK;
+    return bsp_i2c_release();
 }

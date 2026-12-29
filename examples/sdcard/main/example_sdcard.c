@@ -9,6 +9,7 @@
 //
 // mount_point 必须以 '/' 开头. close() 时如果还挂着, BSP 会自动 unmount.
 
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -100,11 +101,17 @@ void app_main(void)
         return;
     }
     const size_t written = fwrite(s_write_buf, 1, sizeof(s_write_buf), f);
-    fclose(f);
+    const int write_close = fclose(f);
     const int64_t write_us = esp_timer_get_time() - write_start;
     ESP_LOGI(TAG, "wrote %u/%u bytes in %lld us (%.0f kB/s)",
              (unsigned)written, (unsigned)sizeof(s_write_buf), (long long)write_us,
              write_us > 0 ? (double)written * 1000000.0 / (double)write_us / 1024.0 : 0.0);
+    if (written != sizeof(s_write_buf) || write_close != 0) {
+        ESP_LOGE(TAG, "write failed: %u/%u bytes, fclose=%d",
+                 (unsigned)written, (unsigned)sizeof(s_write_buf), write_close);
+        (void)bsp_sdcard_close(card);
+        return;
+    }
 
     // ---- 4. 读回并比对 ----
     f = fopen(TEST_PATH, "rb");
@@ -114,7 +121,12 @@ void app_main(void)
         return;
     }
     const size_t nread = fread(s_read_buf, 1, sizeof(s_read_buf), f);
-    fclose(f);
+    const int read_close = fclose(f);
+    if (read_close != 0) {
+        ESP_LOGE(TAG, "fclose(rb) failed");
+        (void)bsp_sdcard_close(card);
+        return;
+    }
 
     const bool match = (nread == written) && (memcmp(s_write_buf, s_read_buf, nread) == 0);
     ESP_LOGI(TAG, "read back %u bytes, content %s", (unsigned)nread, match ? "MATCHES" : "DIFFERS");

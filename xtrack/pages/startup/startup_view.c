@@ -60,6 +60,10 @@ static void container_create(startup_view_t *view, lv_obj_t *root,
  * it, because the timeline animates the label's y from LOGO_LABEL_START_Y. */
 static void timeline_create(startup_view_t *view)
 {
+    /* Layout must run before sampling geometry: lv_obj_get_width()/get_y()
+     * return stale zero coordinates for freshly created objects and a
+     * 0 -> 0 width animation would leave the splash invisible. */
+    lv_obj_update_layout(view->cont);
     const int32_t logo_width = lv_obj_get_width(view->cont);
     const lv_coord_t label_y = lv_obj_get_y(view->label_logo);
 

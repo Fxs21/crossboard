@@ -15,14 +15,20 @@ echo "== formula cross-check against the upstream reference =="
 python3 "$DIR/compare.py" "$DIR/build/upstream.csv" "$DIR/build/ours.csv"
 
 if [ ! -x "$ROOT/sim/build/lvgl-sim" ]; then
+    if [ "${SKIP_REPLAY:-0}" = "1" ]; then
+        echo
+        echo "sim/build/lvgl-sim not found, SKIP_REPLAY=1: skipping end-to-end replay checks"
+        exit 0
+    fi
     echo
-    echo "sim/build/lvgl-sim not found, skipping the end-to-end replay checks"
-    echo "build it first (see README.md) to cover the full GPS -> SportStatus path"
-    exit 0
+    echo "sim/build/lvgl-sim not found; build it first (see README.md) or set SKIP_REPLAY=1 to skip replay checks" >&2
+    exit 1
 fi
 
 export SIM_REPLAY_MS=6000
-export LIBRARY_PATH="${LIBRARY_PATH:-$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu}"
+if [ -z "${LIBRARY_PATH:-}" ] && [ -d "$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu" ]; then
+    export LIBRARY_PATH="$HOME/.local/sdl2-dev/usr/lib/x86_64-linux-gnu"
+fi
 
 run_replay() {
     local fixture="$1"

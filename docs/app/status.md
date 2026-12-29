@@ -13,7 +13,7 @@
 - 模拟器验证通道:`sim/main.c` 支持 `SIM_SHOT=/path.ppm` + `SIM_SHOT_DELAY=<ms>` 导出一帧并打印圆屏内容检查结果,`SIM_FPS=1` 打印 LVGL 实际渲染帧间隔和渲染耗时,`SIM_PERF=1` 显示 LVGL 性能/内存监视器.
 - 466x466 圆屏字号与布局:圆屏使用更大的 `bahnschrift_18/22/44/90` 和 `agencyb_50` 字库, 覆盖表盘,状态栏,地图,系统信息和启动页;表盘速度面板改为整体居中布局. 矩形屏仍使用上游原字号.
 - GPS 数据链和计算验证: `dp_gps.c` 只从 `hal_gps_get_info()` 取数;模拟器默认生成圆轨迹,`SIM_GPS_FILE=<csv 或 gpx>` 可回放固定数据;`sport_status_calc` 抽为纯计算. `tests/sport_status/run.sh` 跑主机单测,上游 TinyGPS++/`DP_SportStatus` 公式对账(逐字段一致)和 `SIM_REPLAY_OUT` 回放断言(含信号中断和 GPX).
-- App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 14/16/32/48,`sim/lv_conf.h` 对应开启);应用私有字库随源码编译,不依赖 LVGL Kconfig.
+- App 字体开关已对齐两侧 (`sdkconfig.defaults` 开 12/16/18/32/48,`sim/lv_conf.h` 同时开启 12/14/16/20/24/28/32/48);应用私有字库随源码编译,不依赖 LVGL Kconfig.
 - GPS 纯组件: 新增流式 NMEA 解析 (`nmea_parser`), 有效性/卫星状态过滤 (`gps_filter`), 动态轨迹存储 (`track_store`) 和在线轨迹简化 (`track_simplifier`);四者均有独立主机单测, 用 `tests/run_all.sh` 运行.
 - 电源详情: Power HAL 增加有效标志, 电池/VBUS 存在标志, 电源状态, 充电阶段, 电量/电池电压/系统电压/VBUS 电压和 PMU 温度; Aura 从 BSP PMU 读取. SystemInfos 的 Battery 卡片显示 7 行详情, StatusBar 在数据无效或无电池时显示 `--`; 模拟器新增 `SIM_POWER_MODE` 固定场景, 默认运行充放电循环.
 - SystemInfos 真实数据: RTC 有效标志来自 BSP RTC OS flag, IMU 从 QMI8658 读取真实加速度/角速度, Storage 从 SD 卡挂载状态/容量/剩余空间/类型读取; MAG 没有硬件显示 `N/A`; SystemInfos 各卡片数据缺失统一显示 `N/A`, 不再使用随机数或占位数据. 模拟器默认提供 IMU/MAG/电池假数据用于 UI 验证, 可通过对应 `SIM_*_MODE=invalid` 切回无数据, 存储显示主机根文件系统.

@@ -6,6 +6,7 @@
 // 采样节奏完全由调用方决定 —— 需要去抖或事件时, 自己在这里加.
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "bsp_key.h"
 #include "esp_log.h"

@@ -14,6 +14,9 @@ void hal_clock_init(void)
 
 void hal_clock_get_info(hal_clock_info_t *out_info)
 {
+    if (out_info == NULL) {
+        return;
+    }
     memset(out_info, 0, sizeof(*out_info));
 
     struct timeval tv;

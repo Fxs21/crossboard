@@ -98,9 +98,16 @@ account_err_t data_center_add_account(data_center_t *data_center, account_t *acc
         return ACCOUNT_FAIL;
     }
 
-    /* Embedded main account auto-subscribes to every new account */
-    vector_push(&account->subscribers, &data_center->main_account);
-    vector_push(&data_center->main_account.publishers, account);
+    /* Embedded main account auto-subscribes to every new account. */
+    if (vector_push(&account->subscribers, &data_center->main_account) != 0) {
+        vector_remove(&data_center->pool, account);
+        return ACCOUNT_FAIL;
+    }
+    if (vector_push(&data_center->main_account.publishers, account) != 0) {
+        vector_remove(&account->subscribers, &data_center->main_account);
+        vector_remove(&data_center->pool, account);
+        return ACCOUNT_FAIL;
+    }
 
     return ACCOUNT_OK;
 }

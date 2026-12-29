@@ -6,7 +6,7 @@
 #include "esp_log.h"
 
 #define TAG "ES8311"
-#define ES8311_I2C_SPEED_HZ 100000
+#define ES8311_I2C_SPEED_HZ 400000 /* board I2C runs at 400 kHz on both ports */
 #define ES8311_I2C_TIMEOUT_MS 100
 #define ES8311_DEFAULT_MCLK_DIV 256
 #define ES8311_MAX_REGISTER 0xff

@@ -20,7 +20,7 @@ src/boards/<board>/
   gnss.c               # bsp_gnss_* public API
 
   internal/
-    pins.h             # 所有板级 pin 宏 (硬件的单一事实来源)
+    <board>_pins.h     # 所有板级 pin 宏 (硬件的单一事实来源)
 
   # 以下可选,按需要添加:
   pmu.c                          # bsp_pmu_* public API (仅 AuraS3)
@@ -78,7 +78,7 @@ endif()
 
 同时需要在 Kconfig 中添加 `CONFIG_BSP_BOARD_<BOARD>` 选项.
 
-## 3. internal/pins.h
+## 3. internal/<board>_pins.h
 
 板级 pin 分配的唯一定义点. 所有 board port 实现文件都通过 include 此头文件获取 pin 宏.
 
@@ -387,5 +387,5 @@ board port 完成后,先跑 `tools/check.sh`,再按 `docs/README.md` 的验证�
 ## 15. 关键约束
 
 - board port 只导出 `bsp_*` public symbols, 不暴露私有 driver 类型.
-- `pins.h` 是 pin 分配的单一事实来源, 代码不硬编码 GPIO 值.
+- `<board>_pins.h` 是 pin 分配的单一事实来源, 代码不硬编码 GPIO 值.
 - I2C bus 和 IOEXP 通过 `bsp_i2c_acquire/release` 和 `<board>_ioexp_acquire/release` 管理; board port 内部确有第二处共享资源时, 自己维护 refcount.

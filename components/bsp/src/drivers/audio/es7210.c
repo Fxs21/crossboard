@@ -6,7 +6,7 @@
 #include "esp_log.h"
 
 #define TAG "ES7210"
-#define ES7210_I2C_SPEED_HZ 100000
+#define ES7210_I2C_SPEED_HZ 400000 /* board I2C runs at 400 kHz on both ports */
 #define ES7210_I2C_TIMEOUT_MS 100
 #define ES7210_DEFAULT_MCLK_DIV 256
 #define ES7210_TDM_MIC_THRESHOLD 3

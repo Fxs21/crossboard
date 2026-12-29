@@ -15,7 +15,9 @@ extern "C" {
 #define QMI8658_ADDRESS_LOW  0x6A
 #define QMI8658_ADDRESS_HIGH 0x6B
 
+#ifndef M_PI
 #define M_PI (3.14159265358979323846f)
+#endif
 #define ONE_G (9.807f)
 
 #define QMI8658_DISABLE_ALL    0x00
@@ -143,10 +145,6 @@ esp_err_t qmi8658_read_gyro(qmi8658_dev_t *dev, float *x, float *y, float *z);
 esp_err_t qmi8658_read_temp(qmi8658_dev_t *dev, float *temperature);
 esp_err_t qmi8658_read_sensor_data(qmi8658_dev_t *dev, qmi8658_data_t *data);
 
-esp_err_t qmi8658_read_accel_mg(qmi8658_dev_t *dev, float *x, float *y, float *z);
-esp_err_t qmi8658_read_accel_mps2(qmi8658_dev_t *dev, float *x, float *y, float *z);
-esp_err_t qmi8658_read_gyro_dps(qmi8658_dev_t *dev, float *x, float *y, float *z);
-esp_err_t qmi8658_read_gyro_rads(qmi8658_dev_t *dev, float *x, float *y, float *z);
 
 esp_err_t qmi8658_is_data_ready(qmi8658_dev_t *dev, bool *ready);
 esp_err_t qmi8658_get_who_am_i(qmi8658_dev_t *dev, uint8_t *who_am_i);

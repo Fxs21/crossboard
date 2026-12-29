@@ -41,13 +41,29 @@ def parse_levels(spec):
     return sorted(set(levels))
 
 
-def convert_one(src, dst):
+def existing_tile_valid(path):
+    """A tile is skippable only if it is at least a full header and has the expected magic/dims."""
+    try:
+        if os.path.getsize(path) <= 24:
+            return False
+        with open(path, 'rb') as fp:
+            hdr = fp.read(12)
+        magic, cf, flags, w, h, stride, _ = struct.unpack('<BBHHHHH', hdr)
+        return (magic == MAGIC and cf == CF_RGB565 and flags == FLAGS_COMPRESSED and
+                w == TILE_SIZE and h == TILE_SIZE and stride == TILE_SIZE * 2)
+    except (OSError, struct.error):
+        return False
+
+
+def convert_one(src):
     import lz4.block
     import numpy as np
     from PIL import Image
 
     im = Image.open(src).convert('RGB')
     w, h = im.size
+    if w != TILE_SIZE or h != TILE_SIZE:
+        raise ValueError('expected %dx%d tile, got %dx%d' % (TILE_SIZE, TILE_SIZE, w, h))
     arr = np.asarray(im, dtype=np.uint16)  # h x w x 3, RGB order
     rgb565 = ((arr[:, :, 0] >> 3) << 11) | ((arr[:, :, 1] >> 2) << 5) | (arr[:, :, 2] >> 3)
     data = rgb565.astype('<u2').tobytes()  # little-endian RGB565
@@ -66,14 +82,16 @@ def convert_group(args):
         src = os.path.join(src_root, str(level), tx, name)
         dst_dir = os.path.join(dst_root, str(level), tx)
         dst = os.path.join(dst_dir, name[:-4] + '.bin')
-        if os.path.exists(dst) and os.path.getsize(dst) > 24:
+        if existing_tile_valid(dst):
             skip += 1
             continue
         try:
-            blob = convert_one(src, dst)
+            blob = convert_one(src)
             os.makedirs(dst_dir, exist_ok=True)
-            with open(dst, 'wb') as fp:
+            tmp = dst + '.tmp'
+            with open(tmp, 'wb') as fp:
                 fp.write(blob)
+            os.replace(tmp, dst)
             ok += 1
         except Exception as exc:  # noqa: BLE001 - report per-tile failure
             fail += 1
@@ -90,6 +108,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=min(12, os.cpu_count() or 1), help='worker processes')
     ap.add_argument('--dry-run', action='store_true', help='list tile count only')
     args = ap.parse_args()
+    args.jobs = max(1, args.jobs)
 
     levels = parse_levels(args.levels)
     tasks = []

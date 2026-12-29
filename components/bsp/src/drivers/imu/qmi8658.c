@@ -33,39 +33,45 @@ esp_err_t qmi8658_init(qmi8658_dev_t *dev, i2c_master_bus_handle_t bus_handle, u
     ret = qmi8658_get_who_am_i(dev, &who_am_i);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to read WHO_AM_I register");
+        (void)i2c_master_bus_rm_device(dev->dev_handle);
+        dev->dev_handle = NULL;
         return ret;
     }
     
     if (who_am_i != 0x05) {
         ESP_LOGE(TAG, "Invalid WHO_AM_I value: 0x%02X, expected 0x05", who_am_i);
+        (void)i2c_master_bus_rm_device(dev->dev_handle);
+        dev->dev_handle = NULL;
         return ESP_ERR_NOT_FOUND;
     }
     
     /* ADDR_AI=1 (register address auto-increment), BE=0 (little-endian, matching
        the byte order assumed by the read paths below). */
     ret = qmi8658_write_register(dev, QMI8658_CTRL1, 0x40);
+    if (ret == ESP_OK) {
+        ret = qmi8658_set_accel_range(dev, QMI8658_ACCEL_RANGE_8G);
+    }
+    if (ret == ESP_OK) {
+        ret = qmi8658_set_accel_odr(dev, QMI8658_ACCEL_ODR_1000HZ);
+    }
+    if (ret == ESP_OK) {
+        ret = qmi8658_set_gyro_range(dev, QMI8658_GYRO_RANGE_512DPS);
+    }
+    if (ret == ESP_OK) {
+        ret = qmi8658_set_gyro_odr(dev, QMI8658_GYRO_ODR_1000HZ);
+    }
+    if (ret == ESP_OK) {
+        ret = qmi8658_enable_sensors(dev, QMI8658_ENABLE_ACCEL | QMI8658_ENABLE_GYRO);
+    }
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to initialize sensor");
+        (void)i2c_master_bus_rm_device(dev->dev_handle);
+        dev->dev_handle = NULL;
         return ret;
     }
-    
-    ret = qmi8658_set_accel_range(dev, QMI8658_ACCEL_RANGE_8G);
-    if (ret != ESP_OK) return ret;
-    
-    ret = qmi8658_set_accel_odr(dev, QMI8658_ACCEL_ODR_1000HZ);
-    if (ret != ESP_OK) return ret;
-    
-    ret = qmi8658_set_gyro_range(dev, QMI8658_GYRO_RANGE_512DPS);
-    if (ret != ESP_OK) return ret;
-    
-    ret = qmi8658_set_gyro_odr(dev, QMI8658_GYRO_ODR_1000HZ);
-    if (ret != ESP_OK) return ret;
-    
-    ret = qmi8658_enable_sensors(dev, QMI8658_ENABLE_ACCEL | QMI8658_ENABLE_GYRO);
-    if (ret != ESP_OK) return ret;
 
     ESP_LOGI(TAG, "QMI8658 initialized successfully");
-    return ret;
+    return ESP_OK;
 }
 
 esp_err_t qmi8658_set_accel_range(qmi8658_dev_t *dev, qmi8658_accel_range_t range) {

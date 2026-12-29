@@ -2,8 +2,6 @@
 
 #include <stdint.h>
 
-#include "bsp_backlight.h"
-#include "bsp_touch.h"
 #include "esp_err.h"
 #include "lvgl.h"
 

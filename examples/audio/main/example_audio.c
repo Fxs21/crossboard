@@ -16,6 +16,7 @@
 //
 // 采样率只接受标准集: 8000/11025/12000/16000/22050/24000/32000/44100/48000.
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -176,8 +177,16 @@ static void demo_full_duplex(void)
         return;
     }
 
-    (void)bsp_audio_play_start(audio);
-    (void)bsp_audio_record_start(audio);
+    esp_err_t ret = bsp_audio_play_start(audio);
+    if (ret == ESP_OK) {
+        ret = bsp_audio_record_start(audio);
+    }
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "full-duplex start failed: %s", esp_err_to_name(ret));
+        (void)bsp_audio_play_stop(audio);
+        (void)bsp_audio_close(audio);
+        return;
+    }
     ESP_LOGI(TAG, ">>> playing and recording at the same time for %d s", PLAY_SECONDS);
 
     const uint32_t phase_step = (uint32_t)((uint64_t)TONE_HZ * 65536u / SAMPLE_RATE);
@@ -189,8 +198,16 @@ static void demo_full_duplex(void)
         size_t written = 0;
         size_t got = 0;
         // 播放和录音可以在两个不同的 task 里同时驱动; 这里顺序做, 语义等价.
-        (void)bsp_audio_play_write(audio, s_tone, sizeof(s_tone), &written, IO_TIMEOUT_MS);
-        (void)bsp_audio_record_read(audio, rec, sizeof(rec), &got, IO_TIMEOUT_MS);
+        ret = bsp_audio_play_write(audio, s_tone, sizeof(s_tone), &written, IO_TIMEOUT_MS);
+        if (ret != ESP_OK) {
+            ESP_LOGW(TAG, "full-duplex play_write: %s", esp_err_to_name(ret));
+            break;
+        }
+        ret = bsp_audio_record_read(audio, rec, sizeof(rec), &got, IO_TIMEOUT_MS);
+        if (ret != ESP_OK) {
+            ESP_LOGW(TAG, "full-duplex record_read: %s", esp_err_to_name(ret));
+            break;
+        }
     }
 
     (void)bsp_audio_record_stop(audio);

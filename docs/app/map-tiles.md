@@ -73,14 +73,14 @@ CONFIG_LV_IMAGE_HEADER_CACHE_DEF_CNT=32
 注意:
 
 - `CONFIG_LV_USE_CLIB_MALLOC=y` 会使 `CONFIG_LV_USE_MEM_MONITOR` 自动失效 (它依赖内置内存池); `main/main.c` 已用 `#if LV_USE_MEM_MONITOR` 保护 `lv_sysmon_hide_memory()` 调用.
-- LVGL 9.5 的 `managed_components/lvgl__lvgl/src/libs/bin_decoder/lv_bin_decoder.c` 中 `decompress_image()` 有一条 `LV_LOG_WARN` 格式串与参数类型不匹配, ESP-IDF 的 `-Werror` 会报 `-Werror=format=`; 需要在该组件的编译选项加 `-Wno-error=format` (已通过 `managed_components/lvgl__lvgl/env_support/cmake/esp.cmake` 的一处 patch 处理, 组件目录被 `.gitignore` 忽略, 重新拉取 LVGL 后需重新应用).
-- 模拟器在 `sim/lv_conf.h` 里对应打开 `LV_USE_LODEPNG 0` (或 1 保留 PNG 回退), `LV_BIN_DECODER_RAM_LOAD 1`, `LV_USE_LZ4_INTERNAL 1`, `LV_CACHE_DEF_SIZE 4 MB`; 并把 `sim/hal/hal_map.c` 的查找扩展名改为 `.bin`.
+- LVGL 9.5 的 `managed_components/lvgl__lvgl/src/libs/bin_decoder/lv_bin_decoder.c` 中 `decompress_image()` 有一条 `LV_LOG_WARN` 格式串与参数类型不匹配, ESP-IDF 的 `-Werror` 会报 `-Werror=format=`; 该告警只在 LVGL bin 解码器实际被编译时出现, 且修复依赖本地 `managed_components/lvgl__lvgl/env_support/cmake/esp.cmake` 的 patch (该目录被 `.gitignore` 忽略). 重新拉取 LVGL 后需自行重新应用该 patch, 或在该组件 CMake 选项中定向加 `-Wno-error=format`; 不要把全局 `-Wno-error` 写进工程.
+- 模拟器在 `sim/lv_conf.h` 已打开 `LV_BIN_DECODER_RAM_LOAD`, `LV_USE_LZ4_INTERNAL`, `LV_CACHE_DEF_SIZE`, `LV_USE_LODEPNG 0`; `sim/hal/hal_map.c` 直接读 `.bin` 扩展名, 无需再改扩展名.
 
 ## 3. 转换工具
 
 仓库有两个语义相同的转换脚本:
 
-- `tools/convert_map_png_to_bin.py`: 递归扫描 `--root` (默认 `map/wuhan-level18`) 下的全部 PNG, 默认**原地**在每张 PNG 旁写出同名 `.bin` (`<level>/<tileX>/<tileY>.bin`), 源 PNG 保持不变; 用 `--output-dir` 可改为输出到另一目录树, 用 `--overwrite` 可重新生成已存在的 `.bin` (默认跳过已存在的非空 `.bin`)。
+- `tools/convert_map_png_to_bin.py`: 递归扫描 `--root` (默认 `map/wuhan-level18`) 下的全部 PNG, 默认**原地**在每张 PNG 旁写出同名 `.bin` (`<level>/<tileX>/<tileY>.bin`), 源 PNG 保持不变; 用 `--output-dir` 可改为输出到另一目录树, 用 `--overwrite` 可重新生成已存在的 `.bin` (默认只跳过头部校验通过的完整 `.bin`, 损坏或截断的文件会重新生成)。
 - `tools/convert_map_tiles.py`: 按 `--src` / `--dst` 显式指定输入输出根目录, 支持 `--levels` 过滤级别; 适合把某个级别的瓦片写到 SD 卡 `MAP` 或模拟器目录。
 
 两个脚本都需要 `pillow`, `numpy`, `lz4` (`pip install pillow numpy lz4`), 且只读 PNG、只写 `.bin`。
@@ -134,7 +134,7 @@ python tools/convert_map_tiles.py --src D:/private/map/wuhan-level18 \
 
 行为:
 
-- 已存在且大小大于 24 字节的 `.bin` 会跳过 (幂等, 可中断后重跑).
+- 已存在且头部校验通过的 `.bin` 会跳过 (幂等, 可中断后重跑); 截断/损坏文件会重新生成. 写入走临时文件 + rename, 失败不会留下半截 `.bin`.
 - 不修改、不删除源 PNG; 只读源目录, 只写目标目录.
 - 转换失败会打印 `ERR` 并以非 0 退出, 成功输出 `DONE ok=... skip=... fail=...`.
 - 脚本使用 Pillow 解码 PNG, numpy 做 RGB565 量化, python-lz4 做块压缩; 每张 256x256 约 37 ms 单核, 12 进程并行约 140 张/秒.
@@ -169,7 +169,7 @@ PY
 - 文件系统必须为 FAT32: ESP-IDF 的 FatFS 配置 `FF_FS_EXFAT=0`, exFAT 卡无法挂载.
 - 容量: 全量 0-18 级 `.bin` 在 FAT32 32 KB 簇下约占 22 GB; 建议卡容量 >= 32 GB, 剩余空间留 1 GB 以上.
 - 目录名固定为 SD 卡根下的 `MAP`, 板侧 `main/hal_map.c` 硬编码为 `/sdcard/MAP`; 不需要 `SystemSave.json` 或任何索引/清单文件 (当前 xtrack 不读取上游的 `SystemSave.json`).
-- 源瓦片坐标默认 WGS84 (`hal_map_get_info()` 返回 `wgs84=1`); 如果换成 GCJ-02 瓦片, 需要改 `main/hal_map.c` 的 `s_wgs84`.
+- 源瓦片坐标默认 WGS84 (`hal_map_get_info()` 返回 `wgs84=1`); 模拟器可用 `SIM_MAP_WGS84=0` 切到 GCJ-02. 板侧 `main/hal_map.c` 的 `s_wgs84` 当前固定为 `true`, 换成 GCJ-02 瓦片需要改这一个常量.
 
 ## 5. 模拟器如何使用同一份数据
 

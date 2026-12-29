@@ -58,7 +58,10 @@ cd "$APP_DIR"
 if ! command -v idf.py >/dev/null 2>&1; then
     IDF_EXPORT="$HOME/esp/esp-idf/export.sh"
     if [ -f "$IDF_EXPORT" ]; then
+        # export.sh references optional variables and aborts under set -u.
+        set +u
         source "$IDF_EXPORT" >/dev/null
+        set -u
     fi
 fi
 

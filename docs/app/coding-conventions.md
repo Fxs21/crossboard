@@ -8,7 +8,7 @@
 
 | 元素 | 示例 |
 |------|------|
-| 函数 | `account_publish`, `dbl_buf_init` |
+| 函数 | `account_publish`, `vector_init` |
 | 类型 (typedef) | `account_t`, `page_manager_t`, `account_err_t` |
 | 枚举类型 | `account_event_t`, `account_err_t` |
 | 枚举值 | `ACCOUNT_EVENT_PUB_PUBLISH`, `ACCOUNT_OK` |
@@ -39,11 +39,11 @@ char* ptr;
 
 ```c
 // 正确
-int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **out_read_buf);
+int vector_push(vector_t *v, void *item);
 
 // 错误
-int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **p_read_buf);
-int pingpong_buffer_get_read_buf(pingpong_buffer_t *ppbuf, void **read_buf);
+int map_frame_loader_take(map_frame_loader_t *loader, map_frame_t *out);
+int map_frame_loader_take(map_frame_loader_t *loader, map_frame_t *out);
 ```
 
 例外: 局部变量名不需要前缀, 用简洁的描述性名称即可.
@@ -60,13 +60,12 @@ pingpong_buffer_get_write_buf(&self->pp, &wbuf);
 
 ```c
 /**
-  * @brief  Ping-pong buffer initialization
-  * @param  ppbuf: Pointer to the ping-pong buffer structure
-  * @param  buf0:  Pointer to the first buffer
-  * @param  buf1:  Pointer to the second buffer
-  * @retval None
+  * @brief  Return the finished map frame if ready
+  * @param  loader: Map frame loader handle
+  * @param  out:    Filled with the frame description and pixels
+  * @retval true if a frame was taken
   */
-void pingpong_buffer_init(pingpong_buffer_t *ppbuf, void *buf0, void *buf1);
+bool map_frame_loader_take(map_frame_loader_t *loader, map_frame_t *out);
 ```
 
 格式要求:

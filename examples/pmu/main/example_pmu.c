@@ -13,6 +13,7 @@
 //
 // 只有 AuraS3 有 PMU; DoerS3 的 bsp_pmu_* 返回 ESP_ERR_NOT_SUPPORTED.
 
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
 

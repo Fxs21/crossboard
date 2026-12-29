@@ -81,7 +81,8 @@ void app_main(void)
     // ---- 点亮背光 ----
     // 先让 demo 的首屏内容刷到面板, 再亮屏.
     run_frames(ui, WARMUP_FRAMES);
-    if (bsp_backlight_get_desc()->present) {
+    const bsp_backlight_desc_t *backlight = bsp_backlight_get_desc();
+    if (backlight != NULL && backlight->present) {
         const esp_err_t bl_ret = bsp_ui_set_backlight(ui, 100);
         ESP_LOGI(TAG, "backlight on: %s", esp_err_to_name(bl_ret));
     } else {

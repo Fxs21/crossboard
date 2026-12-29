@@ -20,6 +20,9 @@ esp_err_t shell_path_resolve(const char *cwd, const char *path, char *path_out, 
 size_t shell_mount_get_count_internal(void);
 const char *shell_mount_get_path_internal(size_t index);
 
+/* Release handles held by BSP debug commands (called from shell_deinit). */
+esp_err_t shell_bsp_cleanup(void);
+
 #ifdef __cplusplus
 }
 #endif

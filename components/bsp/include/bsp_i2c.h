@@ -47,12 +47,12 @@ esp_err_t bsp_i2c_release(void);
 esp_err_t bsp_i2c_probe(uint8_t address, uint32_t timeout_ms);
 
 // Scan the board I2C bus. count_out receives the total number of detected
-// devices, even when the address buffer is smaller than the count.
-// Acquires and releases the bus internally.
+// devices; the first address_capacity addresses are stored in addresses_out.
+// A smaller buffer is not an error: the caller sees count_out > address_capacity
+// and can size the buffer from that. Acquires and releases the bus internally.
 //
 // When timeout_ms is 0, the default (BSP_I2C_SCAN_DEFAULT_TIMEOUT_MS) is used.
 // addresses_out / count_out == NULL -> ESP_ERR_INVALID_ARG
-// address_capacity == 0             -> ESP_ERR_INVALID_ARG
 esp_err_t bsp_i2c_scan(uint8_t *addresses_out, size_t address_capacity,
                        size_t *count_out, uint32_t timeout_ms);
 

@@ -1,6 +1,6 @@
 /**
  * @file lv_conf.h
- * LVGL v9.6 configuration — minimal set for simulator + learning
+ * LVGL v9.5 configuration — minimal set for simulator + learning
  */
 #ifndef LV_CONF_H
 #define LV_CONF_H
@@ -53,6 +53,7 @@
 #define LV_USE_FLEX        1
 
 #define LV_FONT_MONTSERRAT_12  1
+#define LV_FONT_MONTSERRAT_14  1
 #define LV_FONT_MONTSERRAT_16  1
 #define LV_FONT_MONTSERRAT_20  1
 #define LV_FONT_MONTSERRAT_24  1
@@ -95,7 +96,7 @@
 #define LV_USE_THEME_MONO    0
 
 /** Snapshot API — used by the simulator's scripted screenshot channel
- *  (PROTO_SHOT env var in main.c) to export frames for layout review. */
+ *  (SIM_SHOT env var in main.c) to export frames for layout review. */
 #define LV_USE_SNAPSHOT 1
 
 #define LV_USE_THORVG_INTERNAL 0

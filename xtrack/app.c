@@ -22,7 +22,7 @@
 data_center_t *g_data_center = NULL;
 page_manager_t g_pm;
 
-void app_init(void)
+bool app_init(void)
 {
     /* Disable scrolling on the default screen.  LVGL's built-in scroll
      * mechanism fights with drag-to-pop: when drag moves a page root
@@ -41,7 +41,7 @@ void app_init(void)
     g_data_center = data_center_create();
     if (!g_data_center) {
         LOG_E(TAG, "data_center_create failed");
-        return;
+        return false;
     }
 
     data_proc_init(g_data_center);
@@ -77,4 +77,5 @@ void app_init(void)
     pm_install(&g_pm, &livemap.base);
 
     pm_push(&g_pm, "Startup", NULL);
+    return true;
 }

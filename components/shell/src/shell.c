@@ -206,6 +206,11 @@ esp_err_t shell_deinit(void)
         first_err = ret;
     }
 
+    ret = shell_bsp_cleanup();
+    if (ret != ESP_OK && first_err == ESP_OK) {
+        first_err = ret;
+    }
+
     shell_rt = (shell_runtime_t){
         .repl = NULL,
         .state = SHELL_STATE_STOPPED,

@@ -28,3 +28,4 @@
 
 - App 结构,目录与平台边界见 `docs/app/design.md`;BSP 分层见 `docs/bsp/design.md`.
 - 示例结构和用法见 `examples/README.md`;验收结论记录在各板 truth table 的对应章节.
+- 提交前检查: `tools/check.sh` (`CHECK_SIM=1` 同时构建 PC 模拟器, `CHECK_BUILD=1` 同时构建 root IDF 工程);主机测试: `tests/run_all.sh`;地图瓦片转换: `tools/convert_map_png_to_bin.py`, `tools/convert_map_tiles.py` (格式见 `docs/app/map-tiles.md`).

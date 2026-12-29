@@ -8,6 +8,7 @@
 #include "data_proc/dp_track.h"
 #include "hal/hal_display.h"
 #include "hal/hal_map.h"
+#include "log.h"
 #include "livemap_view_internal.h"
 #include "map_coord.h"
 
@@ -445,6 +446,10 @@ void livemap_view_create(livemap_view_t *view, lv_obj_t *root)
 
     geometry_setup(view, &display);
     view->map.loader = map_frame_loader_create(view->map.cols, view->map.rows);
+    if (view->map.loader == NULL) {
+        LOG_W("livemap", "map frame loader unavailable (%dx%d grid)", view->map.cols,
+              view->map.rows);
+    }
 
     livemap_view_widgets_create_map(view, root);
     livemap_view_widgets_create_loading(view, root, &display);

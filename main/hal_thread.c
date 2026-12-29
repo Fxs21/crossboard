@@ -4,6 +4,7 @@
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 static const char *TAG = "hal_thread";
@@ -12,17 +13,17 @@ static const char *TAG = "hal_thread";
 #define HAL_THREAD_DEFAULT_PRIO  1
 
 struct hal_thread {
-    TaskHandle_t task;
     hal_thread_fn_t fn;
     void *arg;
+    StaticSemaphore_t done_buf;
+    SemaphoreHandle_t done;
 };
 
 static void thread_entry(void *param)
 {
     struct hal_thread *thread = (struct hal_thread *)param;
     thread->fn(thread->arg);
-    /* A task has no pthread-style join in FreeRTOS; deleting itself keeps the
-     * handle readable (state eDeleted) until hal_thread_join() frees it. */
+    xSemaphoreGive(thread->done);
     vTaskDelete(NULL);
 }
 
@@ -37,15 +38,20 @@ hal_thread_t hal_thread_start(hal_thread_fn_t fn, void *arg, const char *name, s
     }
     thread->fn  = fn;
     thread->arg = arg;
+    thread->done = xSemaphoreCreateBinaryStatic(&thread->done_buf);
+    if (thread->done == NULL) {
+        free(thread);
+        return NULL;
+    }
     if (stack_bytes < HAL_THREAD_DEFAULT_STACK) {
         stack_bytes = HAL_THREAD_DEFAULT_STACK;
     }
-    const uint32_t depth =
-        (uint32_t)((stack_bytes + sizeof(StackType_t) - 1) / sizeof(StackType_t));
-    const BaseType_t ret = xTaskCreate(thread_entry, name != NULL ? name : "hal_thread", depth,
-                                       thread, HAL_THREAD_DEFAULT_PRIO, &thread->task);
+    /* ESP-IDF xTaskCreate takes the stack depth in bytes, not words. */
+    const BaseType_t ret = xTaskCreate(thread_entry, name != NULL ? name : "hal_thread",
+                                       (uint32_t)stack_bytes, thread, HAL_THREAD_DEFAULT_PRIO, NULL);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "xTaskCreate failed");
+        vSemaphoreDelete(thread->done);
         free(thread);
         return NULL;
     }
@@ -57,18 +63,18 @@ void hal_thread_join(hal_thread_t thread)
     if (thread == NULL) {
         return;
     }
-    /* Wait until the worker has run itself to completion (self-deleted). */
-    for (;;) {
-        const eTaskState state = eTaskGetState(thread->task);
-        if (state == eDeleted || state == eInvalid) {
-            break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
+    /* The worker signals completion right before deleting itself, so the
+     * handle (and its TCB) may already be recycled by the idle task. */
+    (void)xSemaphoreTake(thread->done, portMAX_DELAY);
+    vSemaphoreDelete(thread->done);
     free(thread);
 }
 
 void hal_thread_delay_ms(uint32_t ms)
 {
-    vTaskDelay(pdMS_TO_TICKS(ms > 0 ? ms : 1));
+    uint32_t ticks = pdMS_TO_TICKS(ms > 0 ? ms : 1);
+    if (ticks == 0) {
+        ticks = 1; /* round up: never sleep zero ticks for a non-zero request */
+    }
+    vTaskDelay((TickType_t)ticks);
 }

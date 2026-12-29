@@ -55,17 +55,6 @@ static void panel_unlock(void)
 
 // ------------------------------------------------------- panel init / deinit
 
-static bool IRAM_ATTR on_color_trans_done(esp_lcd_panel_io_handle_t panel_io,
-                                          esp_lcd_panel_io_event_data_t *edata,
-                                          void *user_ctx)
-{
-    bsp_lvgl_port_t *port = (bsp_lvgl_port_t *)user_ctx;
-    if (port == NULL || port->transfer_done_cb == NULL) {
-        return false;
-    }
-    return port->transfer_done_cb(port->transfer_done_user_ctx);
-}
-
 static const co5300_lcd_init_cmd_t s_panel_init_cmds[] = {
     {0xFE, (uint8_t[]){0x00}, 1, 0},                    // Return to default command page.
     {0xC4, (uint8_t[]){0x80}, 1, 0},                    // Configure CO5300 vendor display mode.
@@ -93,7 +82,7 @@ static esp_err_t panel_init(bsp_lvgl_port_t *port)
                         TAG, "init SPI bus failed");
 
     esp_lcd_panel_io_spi_config_t io_cfg = CO5300_PANEL_IO_QSPI_CONFIG(AURAS3_LCD_CS,
-                                                                        on_color_trans_done,
+                                                                        bsp_lvgl_transfer_done_bridge,
                                                                         port);
     io_cfg.trans_queue_depth = PANEL_TRANS_QUEUE_DEPTH;
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)AURAS3_LCD_SPI_HOST,
@@ -217,13 +206,14 @@ esp_err_t bsp_backlight_open(bsp_backlight_handle_t *handle_out)
 esp_err_t bsp_backlight_close(bsp_backlight_handle_t handle)
 {
     ESP_RETURN_ON_FALSE(handle != NULL, ESP_ERR_INVALID_ARG, TAG, "handle is null");
-    s_backlight_open = false;
 
+    /* The display port owns the panel; backlight only releases its reference.
+     * If panel_lock fails, leave the handle and state untouched for a retry. */
     esp_err_t ret = panel_lock();
     if (ret != ESP_OK) {
-        free(handle);
         return ret;
     }
+    s_backlight_open = false;
     if (s_ref_count > 0) {
         s_ref_count--;
         if (s_ref_count == 0) {
@@ -390,8 +380,6 @@ esp_err_t bsp_display_close(bsp_display_handle_t handle)
 
     esp_err_t ret = panel_lock();
     if (ret != ESP_OK) {
-        free(handle);
-        s_display_open = false;
         return ret;
     }
 
@@ -435,6 +423,7 @@ esp_err_t bsp_display_write(bsp_display_handle_t handle,
 {
     ESP_RETURN_ON_ERROR(validate_write_args(handle, x, y, width, height, data, data_size),
                         TAG, "invalid write args");
+    ESP_RETURN_ON_FALSE(s_panel != NULL, ESP_ERR_INVALID_STATE, TAG, "panel is null");
     return esp_lcd_panel_draw_bitmap(s_panel, x, y, x + width, y + height, data);
 }
 

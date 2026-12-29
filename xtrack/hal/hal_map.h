@@ -18,7 +18,7 @@ extern "C" {
  * available is non-zero when map tile lookup is usable. wgs84 selects the
  * source tile coordinate system: non-zero means tiles use WGS84, zero means
  * tiles use GCJ-02 and WGS84 GPS positions are transformed automatically.
- * The board-side stub reports unavailable.
+ * The board backend reads /sdcard/MAP; a board without map support reports unavailable.
  */
 typedef struct {
     uint8_t available;

@@ -9,6 +9,7 @@
 // 应用要接自己的 I2C 器件时, 必须通过 bsp_i2c_acquire() 拿同一条总线,
 // 不要自己在相同引脚上再建一条 —— 引脚分配属于板级事实, 在 board port 里.
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -52,12 +53,12 @@ void app_main(void)
 
     // ---- 1. 扫描整条总线 ----
     // scan 会把探测到的地址写进缓冲区, 并通过 count_out 回报总数.
-    // 缓冲区不够时返回 ESP_ERR_INVALID_SIZE, 但 count_out 仍然是完整数量 ——
-    // 这样可以先问"有几个", 再决定要不要分配缓冲.
+    // 缓冲区不够时不算错误, count_out 仍是完整数量, 调用方可据此决定是否扩容.
+    // 这里容量覆盖整个 7-bit 地址段, 所以 count <= SCAN_CAPACITY 恒成立.
     uint8_t addresses[SCAN_CAPACITY];
     size_t count = 0;
     esp_err_t ret = bsp_i2c_scan(addresses, SCAN_CAPACITY, &count, 0);
-    if (ret != ESP_OK && ret != ESP_ERR_INVALID_SIZE) {
+    if (ret != ESP_OK) {
         ESP_LOGE(TAG, "scan failed: %s", esp_err_to_name(ret));
         return;
     }
