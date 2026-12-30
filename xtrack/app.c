@@ -13,6 +13,7 @@
 #include "pages/dialplate/dialplate_page.h"
 #include "pages/system_infos/system_infos_page.h"
 #include "pages/livemap/livemap_page.h"
+#include "pages/brightness/brightness_page.h"
 #include "pages/status_bar/status_bar.h"
 #include "resource/resource_pool.h"
 #include "log.h"
@@ -75,6 +76,10 @@ bool app_init(void)
     static page_livemap_t livemap;
     page_livemap_init(&livemap);
     pm_install(&g_pm, &livemap.base);
+
+    static page_brightness_t brightness;
+    page_brightness_init(&brightness);
+    pm_install(&g_pm, &brightness.base);
 
     pm_push(&g_pm, "Startup", NULL);
     return true;

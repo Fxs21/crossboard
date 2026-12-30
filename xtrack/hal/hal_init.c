@@ -12,6 +12,7 @@
  *   2. Add #include + hal_<module>_init() call below
  */
 #include "hal.h"
+#include "hal_backlight.h"
 #include "hal_clock.h"
 #include "hal_gps.h"
 #include "hal_imu.h"
@@ -22,6 +23,7 @@
 
 void hal_init(void)
 {
+    hal_backlight_init();
     hal_clock_init();
     hal_gps_init();
     hal_imu_init();

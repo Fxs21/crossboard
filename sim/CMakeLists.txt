@@ -18,6 +18,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/../xtrack/app_sources.cmake)
 # PC backend: entry point + SDL display/input + simulated HAL implementations
 set(SIM_SRCS
     main.c
+    hal/hal_backlight.c
     hal/hal_clock.c
     hal/hal_gps.c
     hal/hal_imu.c

@@ -54,6 +54,9 @@ SIM_MAP_DIR=$HOME/esp/maps/wuhan-level18 ./sim/build/lvgl-sim
 # 地图瓦片使用 GCJ-02 坐标时关闭, 默认按 WGS84 处理
 SIM_MAP_WGS84=0 ./sim/build/lvgl-sim
 
+# 模拟器开机亮度 (0..100, 默认 100)
+SIM_BRIGHTNESS=40 ./sim/build/lvgl-sim
+
 # 生成截图后退出, 同时检查圆屏内容是否越界
 SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=6500 ./sim/build/lvgl-sim
 ```

@@ -8,6 +8,7 @@ extern const lv_img_dsc_t alarm;
 extern const lv_img_dsc_t battery;
 extern const lv_img_dsc_t battery_info;
 extern const lv_img_dsc_t bicycle;
+extern const lv_img_dsc_t brightness;
 extern const lv_img_dsc_t compass;
 extern const lv_img_dsc_t gps_arrow_dark;
 extern const lv_img_dsc_t gps_arrow_default;

@@ -36,6 +36,8 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/page_manager/pm_drag.c"
     "${XTRACK_APP_DIR}/page_manager/pm_state.c"
 
+    "${XTRACK_APP_DIR}/pages/brightness/brightness_page.c"
+    "${XTRACK_APP_DIR}/pages/brightness/brightness_view.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_model.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_page.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_view.c"
@@ -72,6 +74,7 @@ set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}/data_proc"
     "${XTRACK_APP_DIR}/hal"
     "${XTRACK_APP_DIR}/page_manager"
+    "${XTRACK_APP_DIR}/pages/brightness"
     "${XTRACK_APP_DIR}/pages/dialplate"
     "${XTRACK_APP_DIR}/pages/livemap"
     "${XTRACK_APP_DIR}/pages/startup"

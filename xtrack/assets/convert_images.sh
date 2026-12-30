@@ -12,6 +12,7 @@ CF="ARGB8888"
 # Mapping: Chinese filename -> English resource name
 declare -A MAP
 MAP[自行车.png]=bicycle
+MAP[brightness.png]=brightness
 MAP[地图定位.png]=map_location
 MAP[指南针.png]=compass
 MAP[陀螺仪.png]=gyroscope

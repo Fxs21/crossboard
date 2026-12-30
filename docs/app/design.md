@@ -19,18 +19,18 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 |---|---|---|
 | `xtrack/app.c` `app.h` | App | 初始化顺序: DataCenter -> DataProc -> StatusBar -> PageManager |
 | `xtrack/page_manager/` | App | 页面栈, 状态机, 动画, 拖动返回 (对应上游 X-TRACK 的 PageManager) |
-| `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / status_bar |
+| `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / brightness / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
 | `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sys_config / sport_status / track, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_store.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖 LVGL |
 | `xtrack/pages/livemap/` | App | 地图页 (瓦片显示, 缩放, 轨迹绘制); `livemap_view_widgets.c` 放纯控件创建, `livemap_view.c` 放视图状态与更新逻辑 |
 | `xtrack/utils/` | App | `log.h`, `time_format.*`, `map_coord.*` (WGS84/GCJ-02 与瓦片像素转换), `ds/` (vector) |
 | `xtrack/resource/` | App | `resource_pool.c` + `image/*.c` (图标, 生成物) + `font/*.c` (与上游同源字库) |
-| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h`, `hal_thread.h` 接口声明 + `hal_init.c` 统一入口 |
+| `xtrack/hal/` | HAL 接口 | `hal.h`, `hal_clock.h`, `hal_gps.h`, `hal_imu.h`, `hal_mag.h`, `hal_map.h`, `hal_power.h`, `hal_storage.h`, `hal_display.h`, `hal_thread.h`, `hal_backlight.h` 接口声明 + `hal_init.c` 统一入口 |
 | `xtrack/assets/` | 资源源文件 | 图标 PNG/AI/TTF + `convert_images.sh` |
 | `xtrack/third_party/` | 依赖 | `uthash` (vendored) |
-| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_map.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储/离线地图, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
+| `sim/` | PC 后端 | `main.c` 入口, `hal/hal_sdl.*`, `hal_backlight.c`, `hal_clock.c`, `hal_gps.c`, `hal_imu.c`, `hal_mag.c`, `hal_map.c`, `hal_power.c`, `hal_storage.c`, `hal_display.c` (主机时间/存储/离线地图, 默认模拟 GPS/IMU/MAG/电池, `SIM_*` 可固定场景或关闭数据), `lv_conf.h`, `third_party/lvgl` (submodule) |
 | `tests/` | 主机测试 | 按组件分目录: `nmea_parser`, `gps_filter`, `track_simplifier`, `track_store`, `map_coord`, `sport_status`;`tests/run_all.sh` 统一入口 |
-| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub, 离线地图从 `/sdcard/MAP` 读取 `.bin` 瓦片 (`main/hal_map.c`) |
+| `main/` | 板侧后端 | 应用入口和板侧 HAL;当前接入 AuraS3 的显示与背光亮度, RTC, IMU, PMU 电源/电池状态和 SD 卡, GNSS 为无定位 stub, 离线地图从 `/sdcard/MAP` 读取 `.bin` 瓦片 (`main/hal_map.c`) |
 
 ## 3. 平台边界
 
@@ -95,6 +95,10 @@ PC 模拟器和板侧共用同一套 LVGL 二进制瓦片 (`.bin`, RGB565 + LZ4)
 - 地图页解码与显示分离: `utils/map_frame.c` 的 `map_frame_loader` 管理双 canvas 缓冲 (每块 `cols*256 x rows*256` RGB565, PSRAM), 通过 `hal_thread.h` 启动后台任务 (`xtrack/hal/hal_thread.h` 定义 `hal_thread_start` / `hal_thread_join` / `hal_thread_delay_ms`, 返回线程句柄; 板侧 `main/hal_thread.c` 封装 FreeRTOS 任务, 模拟器 `sim/hal/hal_thread.c` 封装 pthread; 线程入口返回前发完成信号, `join` 等待信号再释放句柄, 不再轮询已自删的 TCB). UI 线程在进入地图页/切级别/跨瓦片边界时只提交请求 (带代际号, 新请求覆盖旧请求) 并显示旋转加载动画, 旧画面保留; 后台每解 2 张瓦片让出 CPU, 完成后发布整帧, UI 定时器取帧并一次性切换 `lv_image` 源, 渲染回调里不再有 SD 读取和 LZ4 解压. 加载期间旧帧保持在屏 (画布位置和箭头都按当前显示帧的 level 换算, 不会因目标 level 的像素坐标变化而移出屏幕), 旋转动画叠加在旧帧之上, 整帧就绪后才一次切换; 不再出现加载时白底. 加载新帧期间画布仍以当前显示帧的 grid origin 定位, 新帧应用后再按新 origin 重新定位, 轨迹线始终与底图对齐.
 - 网格尺寸按 `hal_display_get_info()` 动态计算: `cols = (width-1)/256 + 2`, `rows = (height-1)/256 + 2`; AuraS3 466x466 为 3x3 (9 张), DoerS3 320x240 为 3x2 (6 张), 模拟器同样按 `SIM_WIDTH`/`SIM_HEIGHT` 计算.
 - `hal_init()` 先挂载 SD 卡 (`hal_storage_init`) 再初始化地图 (`hal_map_init`). AuraS3 没有 GNSS: 地图页在无有效定位时显示 `SysConfig` 节点的默认位置, 与上游 X-Track 的 `LiveMapModel::GetGPS_Info()` 思路一致; 默认值 (`SYS_CONFIG_DEFAULT_LATITUDE` / `SYS_CONFIG_DEFAULT_LONGITUDE` = 30.5928, 114.3055, 武汉, 与离线地图数据集 `wuhan-level18` 匹配) 定义在 `xtrack/data_proc/dp_sys_config.h`, 页面本身不硬编码坐标. 后续可把该节点接到持久化配置.
+
+### 亮度调节
+
+亮度通过平台无关的 `hal_backlight.h` 访问: `hal_backlight_present()` 报告平台是否有可控背光, `hal_backlight_get_percent()`/`hal_backlight_set_percent()` 读写 0..100 的百分比 (超范围钳制到 100). 板侧 `main/hal_backlight.c` 在 `main.c` 中通过 `hal_backlight_bind_ui(ui)` 绑定打开好的 `bsp_ui_handle_t`, 实现委托给 `bsp_ui_set_backlight()` (Aura 走 CO5300 command `0x51`, DoerS3 走 LEDC PWM). 模拟器 `sim/hal/hal_backlight.c` 仅保存状态并记录日志, `SIM_BRIGHTNESS=<0..100>` 可设定开机亮度 (默认 100). 表盘底部最右侧的太阳图标进入 `Brightness` 页面: 页面只保留一条水平滑动条, 拖动手柄或在轨道上点击/拖动即可实时调光, 百分比同步显示, 点击页面空白处退出页面. 滑条扩大了点击命中区, 方便手指操作. 百分比数字使用 LVGL 自带 Montserrat 字体 (bahnschrift 私有字库不含 `%` 字形). 背光亮度不持久化, 重启后回到 `main.c` 设置的 100%.
 
 ### 数值格式化
 

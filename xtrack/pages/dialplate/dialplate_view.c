@@ -51,7 +51,7 @@
 #define ANIM_PANEL_DELAY_MS  200
 #define ANIM_BTN_FIRST_DELAY 500
 #define ANIM_BTN_STEP_MS     100
-#define ANIM_BTN_COUNT       3
+#define ANIM_BTN_COUNT       4
 
 static const lv_font_t *get_font(const char *name)
 {
@@ -183,9 +183,10 @@ static void button_row_create(lv_obj_t *root, dialplate_view_t *view, int32_t wi
     lv_obj_set_size(cont, width, BUTTON_ROW_HEIGHT);
     lv_obj_align(cont, LV_ALIGN_TOP_MID, 0, top);
     view->btn_cont.cont     = cont;
-    view->btn_cont.btn_map  = button_create(cont, "locate", -BUTTON_GAP);
-    view->btn_cont.btn_rec  = button_create(cont, "start", 0);
-    view->btn_cont.btn_menu = button_create(cont, "menu", BUTTON_GAP);
+    view->btn_cont.btn_map        = button_create(cont, "locate", -BUTTON_GAP * 3 / 2);
+    view->btn_cont.btn_rec        = button_create(cont, "start", -BUTTON_GAP / 2);
+    view->btn_cont.btn_menu       = button_create(cont, "menu", BUTTON_GAP / 2);
+    view->btn_cont.btn_brightness = button_create(cont, "brightness", BUTTON_GAP * 3 / 2);
 }
 
 static void dialplate_view_create_rect(dialplate_view_t *view, lv_obj_t *root)
@@ -261,7 +262,8 @@ static void appear_timeline_build(dialplate_view_t *view)
                         LV_OPA_COVER, ANIM_PANEL_DELAY_MS);
 
     lv_obj_t *buttons[ANIM_BTN_COUNT] = {view->btn_cont.btn_map, view->btn_cont.btn_rec,
-                                         view->btn_cont.btn_menu};
+                                         view->btn_cont.btn_menu,
+                                         view->btn_cont.btn_brightness};
     for (int i = 0; i < ANIM_BTN_COUNT; i++) {
         appear_timeline_add(view->anim_timeline, buttons[i], anim_set_height, 0, button_height,
                             ANIM_BTN_FIRST_DELAY + (uint32_t)i * ANIM_BTN_STEP_MS);

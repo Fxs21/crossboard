@@ -9,6 +9,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal/hal.h"
+#include "hal_backlight_board.h"
 #include "lvgl.h"
 
 #define TAG "main"
@@ -64,6 +65,7 @@ void app_main(void)
         }
     }
 
+    hal_backlight_bind_ui(ui);
     hal_init();
     if (!app_init()) {
         ESP_LOGE(TAG, "app init failed");

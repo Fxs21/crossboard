@@ -23,6 +23,8 @@
 - 动态轨迹: `dp_track` 节点订阅 GPS 并每 100 ms 采样, 写入 `track_store` (18 级像素, 2 px 距离阈值, 动态数组按需扩容, 默认 256 KB 上限, 超限覆盖最旧点); 地图页按当前等级重算并用 `track_simplifier` (0.75 px 容差) 简化, 不再使用固定 1024 点环形数组. `track_simplifier` 参考线固定为上次输出锚点到建立参考线的点, 曲线轨迹不再塌缩成少数折点 (新增主机单测 `curved_track_keeps_arc`).
 - PC 模拟器和 AuraS3 共用的离线地图: `hal_map` 平台接口和 `map_coord` 坐标转换; 瓦片为 LVGL 二进制 `.bin` (RGB565 + LZ4), 由 `tools/convert_map_png_to_bin.py` (原地) / `tools/convert_map_tiles.py` (指定目录) 从 PNG 转换而来 (格式和用法见 `docs/app/map-tiles.md`), 目录为 `<root>/<level>/<tileX>/<tileY>.bin`, 不纳入仓库. 模拟器默认从 `map/wuhan-level18` 读取, 支持 `SIM_MAP_DIR` 和 `SIM_MAP_WGS84`, 默认按 WGS84 处理, GCJ-02 可通过 `SIM_MAP_WGS84=0` 启用; 模拟器 GPS 默认圆轨迹中心改为武汉. AuraS3 侧 `main/hal_map.c` 读取 SD 卡 `/sdcard/MAP/<level>/<tileX>/<tileY>.bin` (由 `map_frame_loader` 后台解码, 不再走 LVGL 文件解码); 无有效 GNSS 时地图页显示 `SysConfig` 节点的默认位置 (与上游 X-Track 一致). 地图目录不存在时白底降级.
 
+- 亮度调节: 新增 `hal_backlight.h` 平台接口; `main/hal_backlight.c` 对接 `bsp_ui_set_backlight` 真实背光, `sim/hal/hal_backlight.c` 保存模拟亮度 (`SIM_BRIGHTNESS`); 新增 `Brightness` 页面 (单条水平滑动条实时调光, 整条轨道可点击/拖动) 和表盘太阳图标入口. 亮度不持久化, 重启后为 100%.
+
 ## 已知限制
 
 - 板侧只接入了 AuraS3: 显示, RTC, IMU, PMU 电源/电池状态和 SD 卡已接 BSP; DoerS3 尚未接入和验证. AuraS3 的 GNSS HAL 返回无定位, 触摸点击和真机观感待人工确认. PMU 温度是 AXP2101 芯片温度, 不是电池温度; 电池 NTC 未读取. 当前 BSP 驱动没有提供 QMI8658 步数计数, IMU 的 Step 行显示 `N/A`.

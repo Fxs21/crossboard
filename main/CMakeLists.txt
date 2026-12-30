@@ -1,4 +1,5 @@
 idf_component_register(SRCS "main.c"
+                            "hal_backlight.c"
                             "hal_clock.c"
                             "hal_display.c"
                             "hal_gps.c"

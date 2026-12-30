@@ -51,6 +51,11 @@ static void on_menu_click(lv_event_t *event)
     push_page(event, "SystemInfos");
 }
 
+static void on_brightness_click(lv_event_t *event)
+{
+    push_page(event, "Brightness");
+}
+
 static void on_load(page_t *base)
 {
     page_dialplate_t *page = (page_dialplate_t *)base;
@@ -65,6 +70,7 @@ static void on_load(page_t *base)
 
     lv_obj_add_event_cb(page->view.btn_cont.btn_map, on_map_click, LV_EVENT_CLICKED, page);
     lv_obj_add_event_cb(page->view.btn_cont.btn_menu, on_menu_click, LV_EVENT_CLICKED, page);
+    lv_obj_add_event_cb(page->view.btn_cont.btn_brightness, on_brightness_click, LV_EVENT_CLICKED, page);
 }
 
 static void on_will_appear(page_t *base)
@@ -82,6 +88,7 @@ static void on_will_appear(page_t *base)
         lv_group_add_obj(group, page->view.btn_cont.btn_map);
         lv_group_add_obj(group, page->view.btn_cont.btn_rec);
         lv_group_add_obj(group, page->view.btn_cont.btn_menu);
+        lv_group_add_obj(group, page->view.btn_cont.btn_brightness);
         lv_group_focus_obj(page->last_focus != NULL ? page->last_focus
                                                     : page->view.btn_cont.btn_rec);
     }

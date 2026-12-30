@@ -29,6 +29,7 @@ struct dialplate_view_t {
         lv_obj_t *btn_map;
         lv_obj_t *btn_rec;
         lv_obj_t *btn_menu;
+        lv_obj_t *btn_brightness;
     } btn_cont;
 
     lv_anim_timeline_t *anim_timeline;

@@ -18,6 +18,7 @@ static const resource_entry_t s_images[] = {
     IMG_ENTRY(battery),
     IMG_ENTRY(battery_info),
     IMG_ENTRY(bicycle),
+    IMG_ENTRY(brightness),
     IMG_ENTRY(compass),
     IMG_ENTRY(gps_arrow_dark),
     IMG_ENTRY(gps_arrow_default),
