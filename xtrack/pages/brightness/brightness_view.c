@@ -20,12 +20,14 @@
 
 #define SLIDER_HEIGHT      24
 #define TITLE_FONT_ROUND   "bahnschrift_18"
+#define ICON_TOP_ROUND     86
 #define TITLE_TOP_ROUND    150
 #define SLIDER_TOP_ROUND   274
 #define SLIDER_WIDTH_ROUND 340
 #define SLIDER_PAD_ROUND   28
 
 #define TITLE_FONT_RECT   "bahnschrift_13"
+#define ICON_TOP_RECT     4
 #define TITLE_TOP_RECT    48
 #define SLIDER_TOP_RECT   150
 #define SLIDER_WIDTH_RECT 280
@@ -76,10 +78,20 @@ void brightness_view_create(brightness_view_t *view, lv_obj_t *root)
     const bool round = display.is_round != 0;
 
     const char *title_font   = round ? TITLE_FONT_ROUND : TITLE_FONT_RECT;
+    const int32_t icon_top   = round ? ICON_TOP_ROUND : ICON_TOP_RECT;
     const int32_t title_top  = round ? TITLE_TOP_ROUND : TITLE_TOP_RECT;
     const int32_t slider_top = round ? SLIDER_TOP_ROUND : SLIDER_TOP_RECT;
     const int32_t slider_w   = round ? SLIDER_WIDTH_ROUND : SLIDER_WIDTH_RECT;
     const int32_t hit_pad    = round ? SLIDER_PAD_ROUND : SLIDER_PAD_RECT;
+
+    const lv_img_dsc_t *icon_img = resource_pool_get_image("brightness");
+    if (icon_img != NULL) {
+        view->icon = lv_image_create(root);
+        lv_image_set_src(view->icon, icon_img);
+        lv_obj_set_style_image_recolor(view->icon, COLOR_ACCENT, 0);
+        lv_obj_set_style_image_recolor_opa(view->icon, LV_OPA_COVER, 0);
+        lv_obj_align(view->icon, LV_ALIGN_TOP_MID, 0, icon_top);
+    }
 
     view->label_title = lv_label_create(root);
     style_label(view->label_title, title_font, COLOR_TITLE);

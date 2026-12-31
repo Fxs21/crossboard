@@ -1,25 +1,33 @@
+/**
+ * @file  system_infos_page.c
+ * @brief SystemInfos page -- fixed icon-ring presenter
+ *
+ * One static screen shows eight icon buttons on an outer ring and the selected
+ * subsystem in the centre. Model subscriptions and the 1 Hz data pull are
+ * unchanged; this file maps the model fields into one structured data struct
+ * per subsystem and owns selection:
+ *
+ *   tap an icon              -> select that subsystem (Battery by default)
+ *   swipe left / right       -> next / previous subsystem (wraps)
+ *   swipe up                 -> back to Dialplate
+ *   single tap in the centre -> nothing
+ */
 #include "system_infos_page.h"
 
+#include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "app.h"
 #include "log.h"
-#include "lvgl.h"
 #include "page_manager/page_manager.h"
 #include "time_format.h"
 
-#define TAG       "system_infos"
-#define UPDATE_MS 1000
-
-#define CARD_TEXT_CHARS 192
-#define TIME_TEXT_CHARS 32
-#define UPTIME_CHARS    24
-#define FIELD_CHARS     16
-#define SIZE_CHARS      24
-#define VOLTAGE_DIV     1000.0
-#define PERCENT_MAX     100
-#define FORMAT_KM       1000.0f
+#define TAG        "system_infos"
+#define UPDATE_MS  20
+#define PULL_MS    1000
+#define VALUE_SIZE SYSTEM_INFOS_TEXT_MAX
 
 #define XTRACK_STRINGIFY_(x) #x
 #define XTRACK_STRINGIFY(x)  XTRACK_STRINGIFY_(x)
@@ -39,51 +47,39 @@
 #define COMPILER_VERSION "N/A"
 #endif
 
-static void scroll_to_icon(lv_obj_t *icon)
+static const char *const s_weekday[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+
+static void format_voltage(int32_t millivolts, char *out, size_t out_size)
 {
-    if (icon == NULL) {
+    if (millivolts < 0) {
+        snprintf(out, out_size, "N/A");
         return;
     }
-    lv_obj_t *cont = lv_obj_get_parent(icon);
-    lv_obj_scroll_to_y(lv_obj_get_parent(cont), lv_obj_get_y(cont), LV_ANIM_ON);
+    snprintf(out, out_size, "%.2f V", (double)millivolts / 1000.0);
 }
 
-static void on_focus_cb(lv_group_t *group)
+static void format_bytes(uint64_t bytes, char *out, size_t out_size)
 {
-    lv_obj_t *icon = lv_group_get_focused(group);
-    scroll_to_icon(icon);
-}
-
-static void on_item_press(lv_event_t *event)
-{
-    page_system_infos_t *page = lv_event_get_user_data(event);
-    lv_obj_t *icon            = lv_event_get_current_target(event);
-
-    if (page->last_focus == icon) {
-        pm_pop(page->base.manager);
-        return;
+    if (bytes >= 1024ULL * 1024ULL * 1024ULL) {
+        snprintf(out, out_size, "%.1f GB", (double)bytes / (1024.0 * 1024.0 * 1024.0));
+    } else if (bytes >= 1024ULL * 1024ULL) {
+        snprintf(out, out_size, "%.1f MB", (double)bytes / (1024.0 * 1024.0));
+    } else if (bytes >= 1024ULL) {
+        snprintf(out, out_size, "%.1f KB", (double)bytes / 1024.0);
+    } else {
+        snprintf(out, out_size, "%llu B", (unsigned long long)bytes);
     }
-
-    page->last_focus = icon;
-    scroll_to_icon(icon);
-    lv_group_focus_obj(icon);
 }
 
-static void on_root_click(lv_event_t *event)
+static const char *power_state_text(const hal_power_info_t *p)
 {
-    page_system_infos_t *page = lv_event_get_user_data(event);
-    pm_pop(page->base.manager);
-}
-
-static const char *power_state_text(const hal_power_info_t *power)
-{
-    if (!power->valid) {
+    if (!p->valid) {
         return "N/A";
     }
-    if (!power->battery_present) {
+    if (!p->battery_present) {
         return "NO BATTERY";
     }
-    switch (power->power_state) {
+    switch (p->power_state) {
     case HAL_POWER_STATE_STANDBY:
         return "STANDBY";
     case HAL_POWER_STATE_CHARGING:
@@ -95,12 +91,12 @@ static const char *power_state_text(const hal_power_info_t *power)
     }
 }
 
-static const char *charge_state_text(const hal_power_info_t *power)
+static const char *charge_state_text(const hal_power_info_t *p)
 {
-    if (!power->valid || !power->battery_present) {
+    if (!p->valid || !p->battery_present) {
         return "N/A";
     }
-    switch (power->charge_state) {
+    switch (p->charge_state) {
     case HAL_POWER_CHARGE_TRICKLE:
         return "TRICKLE";
     case HAL_POWER_CHARGE_PRECHARGE:
@@ -115,32 +111,6 @@ static const char *charge_state_text(const hal_power_info_t *power)
         return "NOT CHARGING";
     default:
         return "N/A";
-    }
-}
-
-static void format_millivolts(int32_t millivolts, char *out, size_t out_size)
-{
-    if (millivolts < 0) {
-        snprintf(out, out_size, "N/A");
-        return;
-    }
-    snprintf(out, out_size, "%0.2f V", (double)millivolts / VOLTAGE_DIV);
-}
-
-static void format_bytes(uint64_t bytes, char *out, size_t out_size)
-{
-    const double gib = (double)bytes / (1024.0 * 1024.0 * 1024.0);
-    const double mib = (double)bytes / (1024.0 * 1024.0);
-    const double kib = (double)bytes / 1024.0;
-
-    if (bytes >= 1024ULL * 1024ULL * 1024ULL) {
-        snprintf(out, out_size, "%0.1f GB", gib);
-    } else if (bytes >= 1024ULL * 1024ULL) {
-        snprintf(out, out_size, "%0.1f MB", mib);
-    } else if (bytes >= 1024ULL) {
-        snprintf(out, out_size, "%0.1f KB", kib);
-    } else {
-        snprintf(out, out_size, "%llu B", (unsigned long long)bytes);
     }
 }
 
@@ -164,9 +134,9 @@ static const char *storage_type_text(hal_storage_type_t type)
     }
 }
 
-static const char *storage_fs_text(hal_storage_fs_t fs_type)
+static const char *storage_fs_text(hal_storage_fs_t fs)
 {
-    switch (fs_type) {
+    switch (fs) {
     case HAL_STORAGE_FS_FATFS:
         return "FATFS";
     case HAL_STORAGE_FS_HOST:
@@ -176,261 +146,448 @@ static const char *storage_fs_text(hal_storage_fs_t fs_type)
     }
 }
 
-static void format_storage(char *out, size_t out_size, const hal_storage_info_t *storage)
+static void data_reset(system_infos_page_data_t *d, const char *title,
+                       system_infos_hero_kind_t kind)
 {
-    if (!storage->mounted) {
-        snprintf(out, out_size, "N/A\nN/A\nN/A\nN/A\nN/A");
-        return;
-    }
-
-    char size[SIZE_CHARS];
-    char free_size[SIZE_CHARS];
-    format_bytes(storage->total_bytes, size, sizeof(size));
-    format_bytes(storage->free_bytes, free_size, sizeof(free_size));
-    snprintf(out, out_size, "OK\n%s\n%s\n%s\n%s", size, free_size, storage_type_text(storage->type),
-             storage_fs_text(storage->fs_type));
+    memset(d, 0, sizeof(*d));
+    d->title     = title;
+    d->hero_kind = kind;
 }
 
-static void format_power_usage(const hal_power_info_t *power, char *out, size_t out_size)
+static void set_row(system_infos_page_data_t *d, int row, const char *label, const char *value)
 {
-    if (!power->valid || !power->battery_present || power->percent < 0 ||
-        power->percent > PERCENT_MAX) {
-        snprintf(out, out_size, "N/A");
+    if (row < 0 || row >= SYSTEM_INFOS_ROW_COUNT) {
         return;
     }
-    snprintf(out, out_size, "%d%%", (int)power->percent);
+    d->labels[row] = label;
+    snprintf(d->values[row], VALUE_SIZE, "%s", value != NULL ? value : "N/A");
 }
 
-static void format_power_usb(const hal_power_info_t *power, char *out, size_t out_size)
-{
-    if (!power->usb_present) {
-        snprintf(out, out_size, "NONE");
-        return;
-    }
-    format_millivolts(power->vbus_voltage_mv, out, out_size);
-}
+/* ------------------------------------------------------------------ */
+/* Page content                                                        */
+/* ------------------------------------------------------------------ */
 
-static void format_power_temperature(const hal_power_info_t *power, char *out, size_t out_size)
+static void fill_battery(system_infos_page_data_t *d, const hal_power_info_t *p)
 {
-    if (!power->pmu_temp_valid) {
-        snprintf(out, out_size, "N/A");
-        return;
-    }
-    const int32_t temp  = power->pmu_temp_c_x10;
-    const char *sign    = temp < 0 ? "-" : "";
-    const int32_t abs_t = temp < 0 ? -temp : temp;
-    snprintf(out, out_size, "%s%d.%d C", sign, (int)(abs_t / 10), (int)(abs_t % 10));
-}
-
-static void format_power(char *out, size_t out_size, const hal_power_info_t *power)
-{
-    char usage[FIELD_CHARS];
-    char voltage[FIELD_CHARS];
-    char usb[FIELD_CHARS];
-    char system[FIELD_CHARS];
-    char temperature[FIELD_CHARS];
-
-    if (!power->valid) {
-        snprintf(usage, sizeof(usage), "N/A");
-        snprintf(voltage, sizeof(voltage), "N/A");
-        snprintf(usb, sizeof(usb), "N/A");
-        snprintf(system, sizeof(system), "N/A");
-        snprintf(temperature, sizeof(temperature), "N/A");
+    data_reset(d, "BATTERY", SYSTEM_INFOS_HERO_RING);
+    const bool has_percent = p->valid && p->battery_present && p->percent >= 0 && p->percent <= 100;
+    d->ring_valid          = has_percent;
+    d->ring_value          = has_percent ? (int32_t)p->percent : 0;
+    if (has_percent) {
+        snprintf(d->hero_value, sizeof(d->hero_value), "%d", (int)p->percent);
+        snprintf(d->hero_unit, sizeof(d->hero_unit), "%%");
     } else {
-        format_power_usage(power, usage, sizeof(usage));
-        if (power->battery_present) {
-            format_millivolts(power->voltage_mv, voltage, sizeof(voltage));
-        } else {
-            snprintf(voltage, sizeof(voltage), "N/A");
+        snprintf(d->hero_value, sizeof(d->hero_value), "--");
+        d->hero_unit[0] = '\0';
+    }
+    snprintf(d->hero_caption, sizeof(d->hero_caption), "%s",
+             p->valid ? (p->battery_present ? power_state_text(p) : "NO BATTERY") : "N/A");
+
+    set_row(d, 0, "POWER", power_state_text(p));
+    set_row(d, 1, "STAGE", charge_state_text(p));
+    char buf[24];
+    if (p->valid && p->battery_present) {
+        format_voltage(p->voltage_mv, buf, sizeof(buf));
+    } else {
+        snprintf(buf, sizeof(buf), "N/A");
+    }
+    set_row(d, 2, "VOLTAGE", buf);
+    if (p->usb_present) {
+        format_voltage(p->vbus_voltage_mv, buf, sizeof(buf));
+    } else {
+        snprintf(buf, sizeof(buf), "NONE");
+    }
+    set_row(d, 3, "USB", buf);
+    if (p->valid) {
+        format_voltage(p->system_voltage_mv, buf, sizeof(buf));
+    } else {
+        snprintf(buf, sizeof(buf), "N/A");
+    }
+    set_row(d, 4, "SYSTEM", buf);
+    if (p->valid && p->pmu_temp_valid) {
+        const int32_t t     = p->pmu_temp_c_x10;
+        const int32_t abs_t = t < 0 ? -t : t;
+        snprintf(buf, sizeof(buf), "%s%d.%d C", t < 0 ? "-" : "", (int)(abs_t / 10),
+                 (int)(abs_t % 10));
+    } else {
+        snprintf(buf, sizeof(buf), "N/A");
+    }
+    set_row(d, 5, "PMU TEMP", buf);
+}
+
+static void fill_rtc(system_infos_page_data_t *d, const hal_clock_info_t *c)
+{
+    data_reset(d, "RTC", SYSTEM_INFOS_HERO_CLOCK);
+    if (c->valid) {
+        snprintf(d->clock_time, sizeof(d->clock_time), "%02u:%02u:%02u", (unsigned)c->hour,
+                 (unsigned)c->minute, (unsigned)c->second);
+        /* Sakamoto weekday from the calendar date (0 = Sunday). */
+        int y   = (int)c->year;
+        int m   = (int)c->month;
+        int day = (int)c->day;
+        if (m < 3) {
+            m += 12;
+            y -= 1;
         }
-        format_power_usb(power, usb, sizeof(usb));
-        format_millivolts(power->system_voltage_mv, system, sizeof(system));
-        format_power_temperature(power, temperature, sizeof(temperature));
-    }
-
-    snprintf(out, out_size, "%s\n%s\n%s\n%s\n%s\n%s\n%s", power_state_text(power),
-             charge_state_text(power), usage, voltage, usb, system, temperature);
-}
-
-static void update_sport(page_system_infos_t *page, char *buf, size_t buf_size)
-{
-    const sport_status_t *status = &page->model.sport_status;
-    char time_text[TIME_TEXT_CHARS];
-    time_format_duration_ms(status->total_time_ms, time_text, sizeof(time_text));
-    snprintf(buf, buf_size, "%0.2fkm\n%s\n%0.1fkm/h",
-             (double)(status->total_distance_m / FORMAT_KM), time_text,
-             (double)status->max_speed_kph);
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_SPORT], buf);
-}
-
-static void update_gps(page_system_infos_t *page, char *buf, size_t buf_size)
-{
-    const hal_gps_info_t *gps = &page->model.gps_info;
-    if (!gps->is_valid) {
-        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
+        const int wday = (day + (13 * (m + 1)) / 5 + y + y / 4 - y / 100 + y / 400) % 7;
+        static const int wday_map[7] = {6, 0, 1, 2, 3, 4, 5};
+        const int sunday0            = (wday_map[((wday % 7) + 7) % 7]);
+        snprintf(d->clock_date, sizeof(d->clock_date), "%s  %04u-%02u-%02u", s_weekday[sunday0],
+                 (unsigned)c->year, (unsigned)c->month, (unsigned)c->day);
+        d->clock_second = c->second;
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%04u", (unsigned)c->year);
+        set_row(d, 0, "YEAR", buf);
+        snprintf(buf, sizeof(buf), "%02u", (unsigned)c->month);
+        set_row(d, 1, "MONTH", buf);
+        snprintf(buf, sizeof(buf), "%02u", (unsigned)c->day);
+        set_row(d, 2, "DAY", buf);
     } else {
-        snprintf(buf, buf_size, "%0.6f\n%0.6f\n%0.2fm\nN/A\nN/A\n%0.1f deg\n%0.1fkm/h",
-                 gps->latitude, gps->longitude, (double)gps->altitude, (double)gps->course,
-                 (double)gps->speed);
+        snprintf(d->clock_time, sizeof(d->clock_time), "--:--:--");
+        snprintf(d->clock_date, sizeof(d->clock_date), "--- -- ---");
+        d->clock_second = 0;
+        set_row(d, 0, "YEAR", "N/A");
+        set_row(d, 1, "MONTH", "N/A");
+        set_row(d, 2, "DAY", "N/A");
     }
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_GPS], buf);
 }
 
-static void update_mag(page_system_infos_t *page, char *buf, size_t buf_size)
+static void fill_storage(system_infos_page_data_t *d, const hal_storage_info_t *s)
 {
-    const hal_mag_info_t *mag = &page->model.mag_info;
-    if (!mag->valid) {
-        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A");
-    } else {
-        snprintf(buf, buf_size, "%0.1f deg\n%d\n%d\n%d", (double)mag->heading_deg, (int)mag->x,
-                 (int)mag->y, (int)mag->z);
+    data_reset(d, "STORAGE", SYSTEM_INFOS_HERO_RING);
+    const bool has_capacity = s->mounted && s->total_bytes > 0 && s->free_bytes <= s->total_bytes;
+    int32_t free_pct        = 0;
+    if (has_capacity) {
+        free_pct = (int32_t)((s->free_bytes * 100ULL + s->total_bytes / 2) / s->total_bytes);
     }
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_MAG], buf);
-}
-
-static void update_imu(page_system_infos_t *page, char *buf, size_t buf_size)
-{
-    const hal_imu_info_t *imu = &page->model.imu_info;
-    if (!imu->valid) {
-        snprintf(buf, buf_size, "N/A\nN/A\nN/A\nN/A\nN/A\nN/A\nN/A");
-    } else {
-        char step[FIELD_CHARS];
-        if (imu->steps_valid) {
-            snprintf(step, sizeof(step), "%lu", (unsigned long)imu->steps);
+    d->ring_valid = has_capacity;
+    /* The gauge and the large number both mean FREE space: a nearly full ring
+     * with "872.3 GB / FREE" reads as plenty of room left. */
+    d->ring_value = free_pct;
+    if (s->mounted) {
+        char unit_text[16] = "";
+        if (s->free_bytes >= 1024ULL * 1024ULL * 1024ULL) {
+            snprintf(d->hero_value, sizeof(d->hero_value), "%.1f",
+                     (double)s->free_bytes / (1024.0 * 1024.0 * 1024.0));
+            snprintf(unit_text, sizeof(unit_text), "GB FREE");
+        } else if (s->free_bytes >= 1024ULL * 1024ULL) {
+            snprintf(d->hero_value, sizeof(d->hero_value), "%.1f",
+                     (double)s->free_bytes / (1024.0 * 1024.0));
+            snprintf(unit_text, sizeof(unit_text), "MB FREE");
         } else {
-            snprintf(step, sizeof(step), "N/A");
+            snprintf(d->hero_value, sizeof(d->hero_value), "%.1f", (double)s->free_bytes / 1024.0);
+            snprintf(unit_text, sizeof(unit_text), "KB FREE");
         }
-        snprintf(buf, buf_size, "%s\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f\n%0.2f", step,
-                 (double)imu->accel_mps2_x, (double)imu->accel_mps2_y, (double)imu->accel_mps2_z,
-                 (double)imu->gyro_rads_x, (double)imu->gyro_rads_y, (double)imu->gyro_rads_z);
-    }
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_IMU], buf);
-}
-
-static void update_rtc(page_system_infos_t *page, char *buf, size_t buf_size)
-{
-    const hal_clock_info_t *clock = &page->model.clock_info;
-    if (!clock->valid) {
-        snprintf(buf, buf_size, "N/A\nN/A");
+        snprintf(d->hero_unit, sizeof(d->hero_unit), "%s", unit_text);
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "%s",
+                 has_capacity ? "AVAILABLE" : "CAPACITY N/A");
     } else {
-        snprintf(buf, buf_size, "%04u-%02u-%02u\n%02u:%02u:%02u", (unsigned)clock->year,
-                 (unsigned)clock->month, (unsigned)clock->day, (unsigned)clock->hour,
-                 (unsigned)clock->minute, (unsigned)clock->second);
+        snprintf(d->hero_value, sizeof(d->hero_value), "--");
+        d->hero_unit[0] = '\0';
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "NOT MOUNTED");
     }
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_RTC], buf);
+
+    set_row(d, 0, "STATUS", s->mounted ? "OK" : "N/A");
+    char total_text[24], free_text[24];
+    format_bytes(s->total_bytes, total_text, sizeof(total_text));
+    format_bytes(s->free_bytes, free_text, sizeof(free_text));
+    set_row(d, 1, "SIZE", s->mounted ? total_text : "N/A");
+    set_row(d, 2, "FREE", s->mounted ? free_text : "N/A");
+    set_row(d, 3, "TYPE", s->mounted ? storage_type_text(s->type) : "N/A");
+    set_row(d, 4, "FS", s->mounted ? storage_fs_text(s->fs_type) : "N/A");
 }
 
-static void update_system(page_system_infos_t *page, char *buf, size_t buf_size)
+static void fill_system(system_infos_page_data_t *d)
 {
-    char uptime[UPTIME_CHARS];
+    data_reset(d, "SYSTEM", SYSTEM_INFOS_HERO_TEXT);
+    snprintf(d->hero_value, sizeof(d->hero_value), "X-TRACK");
+    snprintf(d->hero_caption, sizeof(d->hero_caption), "crossboard  v2.7");
+
+    char uptime[24];
     time_format_duration_ms((uint64_t)lv_tick_get(), uptime, sizeof(uptime));
-    snprintf(buf, buf_size, "X-TRACK v2.7\ncrossboard\nv%u.%u.%u\n%s\n%s\n%s\n%s\n%s",
-             (unsigned)LVGL_VERSION_MAJOR, (unsigned)LVGL_VERSION_MINOR,
-             (unsigned)LVGL_VERSION_PATCH, uptime, COMPILER_NAME, COMPILER_VERSION, __DATE__,
-             __TIME__);
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_SYSTEM], buf);
+    set_row(d, 0, "UPTIME", uptime);
+    char buf[32];
+    snprintf(buf, sizeof(buf), "v%u.%u.%u", (unsigned)LVGL_VERSION_MAJOR,
+             (unsigned)LVGL_VERSION_MINOR, (unsigned)LVGL_VERSION_PATCH);
+    set_row(d, 1, "LVGL", buf);
+    snprintf(buf, sizeof(buf), "%s %s", COMPILER_NAME, COMPILER_VERSION);
+    set_row(d, 2, "COMPILER", buf);
+    set_row(d, 3, "BUILD DATE", __DATE__);
+    set_row(d, 4, "BUILD TIME", __TIME__);
 }
 
-static void update_view(page_system_infos_t *page)
+static void fill_gps(system_infos_page_data_t *d, const hal_gps_info_t *g)
 {
-    char buf[CARD_TEXT_CHARS];
+    data_reset(d, "GPS", SYSTEM_INFOS_HERO_NUMBER);
+    if (g->is_valid) {
+        snprintf(d->hero_value, sizeof(d->hero_value), "%.1f", (double)g->speed);
+        snprintf(d->hero_unit, sizeof(d->hero_unit), "km/h");
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "FIX  %d SAT", (int)g->satellites);
+    } else {
+        snprintf(d->hero_value, sizeof(d->hero_value), "--");
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "NO FIX");
+    }
 
-    update_sport(page, buf, sizeof(buf));
-    update_gps(page, buf, sizeof(buf));
-    update_mag(page, buf, sizeof(buf));
-    update_imu(page, buf, sizeof(buf));
-    update_rtc(page, buf, sizeof(buf));
-    format_power(buf, sizeof(buf), &page->model.power_info);
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_BATTERY], buf);
-    format_storage(buf, sizeof(buf), &page->model.storage_info);
-    system_infos_view_set_data(&page->view.items[SYSTEM_INFOS_ITEM_STORAGE], buf);
-    update_system(page, buf, sizeof(buf));
+    char buf[VALUE_SIZE];
+    if (g->is_valid) {
+        snprintf(buf, sizeof(buf), "%.6f", g->latitude);
+        set_row(d, 0, "LATITUDE", buf);
+        snprintf(buf, sizeof(buf), "%.6f", g->longitude);
+        set_row(d, 1, "LONGITUDE", buf);
+        snprintf(buf, sizeof(buf), "%.1f m", (double)g->altitude);
+        set_row(d, 2, "ALTITUDE", buf);
+        snprintf(buf, sizeof(buf), "%.1f deg", (double)g->course);
+        set_row(d, 3, "COURSE", buf);
+        set_row(d, 4, "UTC", "N/A");
+    } else {
+        set_row(d, 0, "LATITUDE", "N/A");
+        set_row(d, 1, "LONGITUDE", "N/A");
+        set_row(d, 2, "ALTITUDE", "N/A");
+        set_row(d, 3, "COURSE", "N/A");
+        set_row(d, 4, "UTC", "N/A");
+    }
+}
+
+static void fill_mag(system_infos_page_data_t *d, const hal_mag_info_t *m)
+{
+    data_reset(d, "MAG", SYSTEM_INFOS_HERO_COMPASS);
+    d->compass_valid = m->valid;
+    d->compass_deg   = m->heading_deg;
+    if (m->valid) {
+        snprintf(d->hero_value, sizeof(d->hero_value), "%.0f", (double)m->heading_deg);
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "HEADING");
+    } else {
+        snprintf(d->hero_value, sizeof(d->hero_value), "--");
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "NO DATA");
+    }
+    char buf[16];
+    if (m->valid) {
+        snprintf(buf, sizeof(buf), "%d", (int)m->x);
+        set_row(d, 0, "X", buf);
+        snprintf(buf, sizeof(buf), "%d", (int)m->y);
+        set_row(d, 1, "Y", buf);
+        snprintf(buf, sizeof(buf), "%d", (int)m->z);
+        set_row(d, 2, "Z", buf);
+    } else {
+        set_row(d, 0, "X", "N/A");
+        set_row(d, 1, "Y", "N/A");
+        set_row(d, 2, "Z", "N/A");
+    }
+}
+
+static void fill_imu(system_infos_page_data_t *d, const hal_imu_info_t *im)
+{
+    data_reset(d, "IMU", SYSTEM_INFOS_HERO_ATTITUDE);
+    d->attitude_valid = im->valid;
+    d->att_x          = im->accel_mps2_x;
+    d->att_y          = im->accel_mps2_y;
+    d->att_z          = im->accel_mps2_z;
+    if (im->valid) {
+        const float g =
+            sqrtf(im->accel_mps2_x * im->accel_mps2_x + im->accel_mps2_y * im->accel_mps2_y +
+                  im->accel_mps2_z * im->accel_mps2_z);
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "%.2f m/s2", (double)g);
+    } else {
+        snprintf(d->hero_caption, sizeof(d->hero_caption), "NO DATA");
+    }
+
+    char buf[16];
+    if (im->valid) {
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->accel_mps2_x);
+        set_row(d, 0, "Ax", buf);
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->accel_mps2_y);
+        set_row(d, 1, "Ay", buf);
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->accel_mps2_z);
+        set_row(d, 2, "Az", buf);
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->gyro_rads_x);
+        set_row(d, 3, "Gx", buf);
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->gyro_rads_y);
+        set_row(d, 4, "Gy", buf);
+        snprintf(buf, sizeof(buf), "%.2f", (double)im->gyro_rads_z);
+        set_row(d, 5, "Gz", buf);
+    } else {
+        set_row(d, 0, "Ax", "N/A");
+        set_row(d, 1, "Ay", "N/A");
+        set_row(d, 2, "Az", "N/A");
+        set_row(d, 3, "Gx", "N/A");
+        set_row(d, 4, "Gy", "N/A");
+        set_row(d, 5, "Gz", "N/A");
+    }
+}
+
+static void fill_sport(system_infos_page_data_t *d, const sport_status_t *s)
+{
+    data_reset(d, "SPORT", SYSTEM_INFOS_HERO_NUMBER);
+    snprintf(d->hero_value, sizeof(d->hero_value), "%.2f", (double)(s->total_distance_m / 1000.0f));
+    snprintf(d->hero_unit, sizeof(d->hero_unit), "km");
+    snprintf(d->hero_caption, sizeof(d->hero_caption), "TOTAL DISTANCE");
+
+    char time_text[24];
+    time_format_duration_ms(s->total_time_ms, time_text, sizeof(time_text));
+    set_row(d, 0, "TOTAL TIME", time_text);
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%.1f km/h", (double)s->max_speed_kph);
+    set_row(d, 1, "MAX SPEED", buf);
+    snprintf(buf, sizeof(buf), "%.1f km/h", (double)s->avg_speed_kph);
+    set_row(d, 2, "AVG SPEED", buf);
+}
+
+static void fill_current_page(page_system_infos_t *page)
+{
+    system_infos_page_data_t *d   = &page->data;
+    const system_infos_model_t *m = &page->model;
+    switch (page->view.page) {
+    case SYSTEM_INFOS_PAGE_RTC:
+        fill_rtc(d, &m->clock_info);
+        break;
+    case SYSTEM_INFOS_PAGE_STORAGE:
+        fill_storage(d, &m->storage_info);
+        break;
+    case SYSTEM_INFOS_PAGE_SYSTEM:
+        fill_system(d);
+        break;
+    case SYSTEM_INFOS_PAGE_GPS:
+        fill_gps(d, &m->gps_info);
+        break;
+    case SYSTEM_INFOS_PAGE_MAG:
+        fill_mag(d, &m->mag_info);
+        break;
+    case SYSTEM_INFOS_PAGE_IMU:
+        fill_imu(d, &m->imu_info);
+        break;
+    case SYSTEM_INFOS_PAGE_SPORT:
+        fill_sport(d, &m->sport_status);
+        break;
+    case SYSTEM_INFOS_PAGE_BATTERY:
+    default:
+        fill_battery(d, &m->power_info);
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Events                                                              */
+/* ------------------------------------------------------------------ */
+
+static void show_page(page_system_infos_t *page, int index)
+{
+    index %= SYSTEM_INFOS_PAGE_COUNT;
+    if (index < 0) {
+        index += SYSTEM_INFOS_PAGE_COUNT;
+    }
+    /* Ignore new selection requests while the ring is rotating; the view also
+     * guards this, but keeping the presenter's cached data in sync avoids
+     * building data for a page that will not be shown yet. */
+    if (system_infos_view_is_animating(&page->view)) {
+        return;
+    }
+    page->view.page = index;
+    fill_current_page(page);
+    system_infos_view_set_page(&page->view, page->view.page, &page->data);
+}
+
+static void on_view_gesture(void *user_ctx, system_infos_gesture_t gesture)
+{
+    page_system_infos_t *page = user_ctx;
+    if (page == NULL) {
+        return;
+    }
+    switch (gesture) {
+    case SYSTEM_INFOS_GESTURE_NEXT:
+        show_page(page, page->view.page + 1);
+        LOG_I(TAG, "SystemInfos swipe left -> %d (%s)", page->view.page, page->data.title);
+        break;
+    case SYSTEM_INFOS_GESTURE_PREV:
+        show_page(page, page->view.page - 1);
+        LOG_I(TAG, "SystemInfos swipe right -> %d (%s)", page->view.page, page->data.title);
+        break;
+    case SYSTEM_INFOS_GESTURE_BACK:
+        LOG_I(TAG, "SystemInfos swipe up -> Dialplate");
+        pm_pop(page->base.manager);
+        break;
+    default:
+        break;
+    }
+}
+
+static void on_view_icon(void *user_ctx, int index)
+{
+    page_system_infos_t *page = user_ctx;
+    if (page == NULL || index < 0 || index >= SYSTEM_INFOS_PAGE_COUNT) {
+        return;
+    }
+    if (index == page->view.page) {
+        /* Re-tapping the already selected icon keeps the centre panel as is. */
+        return;
+    }
+    show_page(page, index);
+    LOG_I(TAG, "SystemInfos icon tap -> %d (%s)", page->view.page, page->data.title);
 }
 
 static void on_timer(lv_timer_t *timer)
 {
     page_system_infos_t *page = lv_timer_get_user_data(timer);
-    system_infos_model_pull(&page->model);
-    update_view(page);
+    const uint32_t now        = lv_tick_get();
+    if (page->last_pull_tick == 0 || (uint32_t)(now - page->last_pull_tick) >= PULL_MS) {
+        page->last_pull_tick = now;
+        system_infos_model_pull(&page->model);
+        fill_current_page(page);
+        system_infos_view_update(&page->view, &page->data);
+    }
+    system_infos_view_tick(&page->view, now);
 }
 
 static void on_load(page_t *base)
 {
     page_system_infos_t *page = (page_system_infos_t *)base;
-
-    system_infos_view_create(&page->view, base->root);
-
+    system_infos_view_create(&page->view, base->root, on_view_gesture, on_view_icon, page);
     system_infos_model_init(&page->model, g_data_center);
     system_infos_model_pull(&page->model);
-    update_view(page);
-
-    for (int i = 0; i < SYSTEM_INFOS_ITEM_COUNT; i++) {
-        lv_obj_add_event_cb(page->view.items[i].icon, on_item_press, LV_EVENT_PRESSED, page);
-    }
-    lv_obj_add_event_cb(base->root, on_root_click, LV_EVENT_CLICKED, page);
+    page->view.page = SYSTEM_INFOS_PAGE_BATTERY;
+    fill_current_page(page);
+    system_infos_view_set_page(&page->view, page->view.page, &page->data);
+    page->last_pull_tick = lv_tick_get();
 }
 
 static void on_will_appear(page_t *base)
 {
     page_system_infos_t *page = (page_system_infos_t *)base;
-    lv_group_t *group         = lv_group_get_default();
-
-    /* SystemInfos has a black background; keep the status bar transparent so it blends in. */
     system_infos_model_set_status_bar_style(&page->model, STATUS_BAR_STYLE_TRANSP);
-    page->timer = lv_timer_create(on_timer, UPDATE_MS, page);
-    if (page->timer != NULL) {
-        lv_timer_ready(page->timer);
-    }
-
-    system_infos_view_group_init(&page->view, group);
-    if (group != NULL) {
-        lv_group_set_focus_cb(group, on_focus_cb);
-    }
-
-    lv_obj_scroll_to_y(page->view.viewport, -lv_obj_get_height(page->view.viewport), LV_ANIM_OFF);
-    lv_obj_set_style_opa(base->root, LV_OPA_TRANSP, 0);
-    lv_obj_fade_in(base->root, 300, 0);
-
-    page->last_focus = page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon;
-    if (group != NULL) {
-        lv_group_focus_obj(page->last_focus);
-    }
+    lv_obj_clear_flag(base->root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_opa(base->root, LV_OPA_COVER, 0);
+    system_infos_model_pull(&page->model);
+    fill_current_page(page);
+    system_infos_view_update(&page->view, &page->data);
+    page->last_pull_tick = lv_tick_get();
 }
 
 static void on_did_appear(page_t *base)
 {
     page_system_infos_t *page = (page_system_infos_t *)base;
-    lv_group_t *group         = lv_group_get_default();
-    if (group != NULL) {
-        lv_group_focus_obj(page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon);
+    page->timer               = lv_timer_create(on_timer, UPDATE_MS, page);
+    if (page->timer != NULL) {
+        lv_timer_ready(page->timer);
     }
-    scroll_to_icon(page->view.items[SYSTEM_INFOS_ITEM_SPORT].icon);
+    LOG_I(TAG, "SystemInfos page appeared (%s)", page->data.title);
 }
 
 static void on_will_disappear(page_t *base)
 {
-    lv_obj_fade_out(base->root, 300, 0);
-}
-
-static void on_did_disappear(page_t *base)
-{
     page_system_infos_t *page = (page_system_infos_t *)base;
-    lv_group_t *group         = lv_group_get_default();
-
     if (page->timer != NULL) {
         lv_timer_delete(page->timer);
         page->timer = NULL;
     }
-    if (group != NULL) {
-        system_infos_view_group_deinit(&page->view, group);
-        lv_group_set_focus_cb(group, NULL);
-    }
+}
+
+static void on_did_disappear(page_t *base)
+{
+    (void)base;
 }
 
 static void on_did_unload(page_t *base)
 {
     page_system_infos_t *page = (page_system_infos_t *)base;
-
     if (page->timer != NULL) {
         lv_timer_delete(page->timer);
         page->timer = NULL;
@@ -451,4 +608,5 @@ void page_system_infos_init(page_system_infos_t *page)
         .on_did_unload     = on_did_unload,
     };
     page_init(&page->base, "SystemInfos", vtable);
+    page_set_custom_anim(&page->base, LOAD_ANIM_NONE, 0, NULL);
 }

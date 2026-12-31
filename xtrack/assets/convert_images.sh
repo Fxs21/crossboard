@@ -11,30 +11,29 @@ CF="ARGB8888"
 
 # Mapping: Chinese filename -> English resource name
 declare -A MAP
-MAP[自行车.png]=bicycle
+MAP[bicycle.png]=bicycle
+MAP[battery.png]=battery
 MAP[brightness.png]=brightness
-MAP[地图定位.png]=map_location
-MAP[指南针.png]=compass
-MAP[陀螺仪.png]=gyroscope
-MAP[时间.png]=time_info
-MAP[电池信息.png]=battery_info
-MAP[储存.png]=storage
-MAP[系统.png]=system_info
-MAP[闹钟.png]=alarm
+MAP[clock.png]=clock
+MAP[compass.png]=compass
+MAP[map_location.png]=map_location
+MAP[battery_info.png]=battery_info
+MAP[storage.png]=storage
+MAP[gyroscope.png]=gyroscope
+MAP[system_info.png]=system_info
 MAP[路程.png]=trip
 MAP[arrow.png]=gps_arrow_default
 MAP[arrow2.png]=gps_arrow_dark
 MAP[arrow3.png]=gps_arrow_light
-MAP[卫星.png]=satellite
-MAP[SD卡.png]=sd_card
-MAP[电池.png]=battery
+MAP[satellite.png]=satellite
 MAP[定位.png]=locate
-MAP[开始.png]=start
+MAP[start.png]=start
 MAP[菜单.png]=menu
-MAP[暂停.png]=pause
-MAP[停止.png]=stop
+MAP[pause.png]=pause
+MAP[stop.png]=stop
 MAP[原点.png]=origin_point
 MAP[信息.png]=info
+MAP[settings.png]=settings
 
 mkdir -p "$OUTPUT_DIR"
 

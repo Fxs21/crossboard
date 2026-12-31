@@ -269,7 +269,7 @@ void livemap_view_widgets_create_hud(livemap_view_t *view, lv_obj_t *root,
     lv_obj_set_style_pad_row(detail_col, HUD_DETAIL_PAD_ROW, 0);
 
     view->sport_info.label_trip = image_label_create(detail_col, "trip", round);
-    view->sport_info.label_time = image_label_create(detail_col, "alarm", round);
+    view->sport_info.label_time = image_label_create(detail_col, "clock", round);
 }
 
 void livemap_view_widgets_create_zoom(livemap_view_t *view, lv_obj_t *root,

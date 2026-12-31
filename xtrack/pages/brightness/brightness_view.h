@@ -10,6 +10,7 @@ typedef struct brightness_view_t brightness_view_t;
 
 struct brightness_view_t {
     lv_obj_t *root;
+    lv_obj_t *icon;
     lv_obj_t *label_title;
     lv_obj_t *label_percent;
     lv_obj_t *slider;
