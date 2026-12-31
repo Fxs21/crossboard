@@ -19,7 +19,7 @@ App 层源清单的唯一出处是 `xtrack/app_sources.cmake`: `xtrack/CMakeList
 |---|---|---|
 | `xtrack/app.c` `app.h` | App | 初始化顺序: DataCenter -> DataProc -> StatusBar -> PageManager |
 | `xtrack/page_manager/` | App | 页面栈, 状态机, 动画, 拖动返回 (对应上游 X-TRACK 的 PageManager) |
-| `xtrack/pages/` | App | startup / dialplate / livemap / system_infos / brightness / status_bar |
+| `xtrack/pages/` | App | startup / dialplate / clock / livemap / system_infos / brightness / status_bar |
 | `xtrack/data_center/` | App | 账号式发布订阅总线 (含双缓冲) |
 | `xtrack/data_proc/` | App | 中间层节点: clock / gps / imu / mag / power / storage / sys_config / sport_status / track, 把 HAL 数据推给 DataCenter;纯组件 `nmea_parser.*`, `gps_filter.*`, `track_store.*`, `track_simplifier.*`, `sport_status_calc.*` 不依赖 LVGL |
 | `xtrack/pages/livemap/` | App | 地图页 (瓦片显示, 缩放, 轨迹绘制); `livemap_view_widgets.c` 放纯控件创建, `livemap_view.c` 放视图状态与更新逻辑 |
@@ -115,7 +115,7 @@ App 内浮点文本统一使用 C 标准库 `snprintf` 格式化后再调用 `lv
 - `hal_mag_info_t` 来自磁力计: AuraS3 和 DoerS3 都没有磁力计, 板侧返回无数据并显示 `N/A`; 模拟器默认生成模拟方向角和 X/Y/Z, `SIM_MAG_MODE=invalid` 可关闭.
 - `hal_storage_info_t` 来自 SD 卡: AuraS3 通过 `bsp_sdcard_*` 挂载 `/sdcard` 并读取容量/剩余空间/卡类型; 模拟器读取主机根文件系统 (`HOST`). 未挂载时 Storage 卡片显示 `N/A`.
 - System 卡片使用编译期 LVGL 版本/编译器名称和版本/Build 日期和时间, 运行时 SysTick; 左右列严格保持同样行数, Firmware/Project/LVGL/SysTick/Compiler/Version/Build/Time 一一对应.
-- SystemInfos 的每张卡片按同一行数定义左右列, 板侧数据缺失统一显示 `N/A`; 模拟器默认提供假数据用于 UI 验证, 可通过 `SIM_IMU_MODE=invalid`, `SIM_MAG_MODE=invalid`, `SIM_POWER_MODE=invalid` 切回 `N/A` 场景.
+- SystemInfos 是单页「旋转外圈图标 + 中心详情」结构 (BATTERY, RTC, STORAGE, SYSTEM, GPS, MAG, IMU, SPORT): 8 个图标排列在外圈轨道上 (Battery 默认在顶部 12 点方向), 默认选中 Battery; 点击图标或左右滑动切换当前类别 (循环), 上滑返回主界面. 每次切换时图标只沿圆周移动、图形本身保持正立, 被选中的图标始终旋转到顶部并放大为 52px (矩形 40px) 橙色高亮, 其余图标缩小到 38px (矩形 32px) 并变暗; 旋转动画 240 ms ease-out, 点击图标按最短路径旋转, 动画期间忽略新的切换请求. 旋转期间图标尺寸/颜色/点击热区在切换开始时一次性设定, 每帧只更新图标位置; 选中项始终为大尺寸, 仅图标本体橙色着色 (不再绘制选中外圈边框或圆形底色), 其余固定为小尺寸暗灰; 外圈细灰轨道线保留. 中心只显示当前类别详情, 切换时立即重建中心内容并让主数值做 160 ms 淡入; 主数值白色, 辅助标签更暗. 动画只改动少量图元以避免触发 LVGL 整屏重绘. 中心主视觉为圆环 (电量/可用空间百分比)、大号时间 (RTC + 秒进度条)、文本 (System)、大数字 (GPS 速度/Sport 里程)、罗盘 (MAG) 或姿态球 (IMU), 下方列关键字段; 不再使用 encoder 焦点组、双击退出、纵向滚动或底部页码点. 模型订阅和 1 秒刷新保持不变, 20 ms 定时器驱动圆环旋转/淡入淡出/指针动画; 缺失数据统一显示 `N/A` 或 `--`, 模拟器可通过 `SIM_IMU_MODE=invalid`, `SIM_MAG_MODE=invalid`, `SIM_POWER_MODE=invalid` 验证无效场景. 圆屏与矩形 480x320 模拟器分别使用两套尺寸参数. 切换时选中图标立即变为橙色高亮, 未选中图标变暗 (灰 `#555555`), 中心内容采用 160 ms 淡出 → 重建 → 淡入过渡; 辅助标签使用更暗的灰色以突出白色主数值和橙色单位/强调色.
 
 ### LVGL 版本纪律
 
@@ -124,9 +124,25 @@ App 内浮点文本统一使用 C 标准库 `snprintf` 格式化后再调用 `lv
 - 升 LVGL 时两侧一起升, 并把 submodule 钉到与 registry 相同的那一个 tag.
 - `git describe` 不能当版本依据: LVGL 的 `v9.5.0` 标签不在 master 的祖先链里, submodule 的 `git describe` 会报 `v9.3.0-992-g85aa60d18`, 实际内容就是 9.5.0.
 
+### 主界面与子界面入口
+
+`Dialplate` 是新版圆形主界面: 左侧显示调试信息 (实时时钟与日期, 系统运行时长, GPS 状态, 电池电量), 右侧沿弧线从上到下排列 Welcome 重播, Clock, Map, System Info 四个入口, 底部中央为设置 (齿轮) 入口; 亮度调节收进设置页内, 主界面不再单独放亮度按钮. 从主界面点 Welcome 会 push 一个 Startup 实例重播动画, 播放完成后 pop 回主界面; 开机时 Startup 仍在根位, 播放完成后 replace 到 Dialplate. Clock 页 (`xtrack/pages/clock`) 提供 8 套可切换表盘主题 (minimal, segment, analog, m5_classic, m5_simple, m5_big_number, m5_number_flow, dot_matrix; 均从上游 esp-clock 的 C++ 主题移植为 C): 在 Clock 页左右滑动切换主题 (循环), 向上滑动返回主界面, 不再通过单击退出. 每个主题在 `xtrack/pages/clock/themes/` 独立成模块, 由 `clock_view.c` 管理当前主题和手势, 20 ms 定时器只驱动指针/滚动动画, RTC 数据每秒拉取一次; `Clock` 节点时间字段变化时才更新主题控件. 主题所需字体与图片生成物放在 `xtrack/resource/clock/`, 由 `app_sources.cmake` 的 glob 纳入两端构建. Map 为原 LiveMap 页, System Info 为原 SystemInfos 页. 状态栏 (顶部, 独立于页面栈) 只在主界面响应触摸: 手指在主界面按下即上滑显示 (与是否抬起无关), 按住期间不隐藏, 松开后空闲 3 秒自动上滑隐藏 (显示/隐藏均使用 `BAR_ANIM_TIME` 动画); 点击主界面入口切入子页面时状态栏立即隐藏, 子页面内的触摸不会唤出状态栏, 返回主界面后需要新的按下才重新显示. 开机时 Startup 结束进入主界面会显示一次, 从主界面点 Welcome 重播结束后不再自动显示.
+
 ## 5. 资源流水线
 
 `xtrack/assets/` 放图标源文件 (PNG + AI/TTF),`xtrack/assets/convert_images.sh` 调 LVGL 的 `LVGLImage.py` 生成 `xtrack/resource/image/*.c` (ARGB8888).
 
+`xtrack/assets/Welcome.gif` 是开机动画源文件 (428x123, 248 帧, 8.26 s). `tools/convert_welcome_gif.py` 将其合成到黑底, 裁切到可见区 396x97, 量化到 136 色 RGB565 调色板, 编码为帧间稀疏差帧, 再用 LVGL 内置 LZ4 压成单个块, 生成 `xtrack/resource/anim/welcome_anim_resource.c`. 生成物不要手改; 播放器 `welcome_anim.c` 一次解压到内存, 按原始帧时长 (30/40 ms) 逐帧更新 RGB565 画布. 原始 GIF 不参与构建.
+
 - 生成物不要手改: 换图标改 `assets/`, 再重跑脚本.
 - 生成文件头部的 `#if defined(LV_LVGL_H_INCLUDE_SIMPLE)` 是生成器模板, PC 和板子两端都能正确解析, 不要动.
+
+
+### 设置与亮度
+
+主界面底部中央的齿轮入口 (`xtrack/assets/settings.png` -> `settings` 图标) 打开 `Settings` 页; 亮度滑块从主界面独立入口移入该页 (`xtrack/pages/settings/settings_page.c` 复用原来的亮度视图和 `hal_backlight` 接口), 点击滑块外区域返回主界面. 设置入口与右侧四个入口同尺寸 (圆屏按钮 60px、图标 36px; 矩形按钮 48px、图标 36px); `settings` 与 `brightness` 资源均由用户提供的 256x256 PNG 直接生成 36x36 原生 ARGB8888 图标, 在 60px 按钮内 1:1 显示、不再运行时缩放; 旧的 24x24 `brightness_simple.png` 不再作为主界面入口使用. 板端编译优化为 `CONFIG_COMPILER_OPTIMIZATION_PERF` (-O2), 指令缓存 32KB, 数据缓存 64KB/64B 行.
+
+
+### 图标素材命名
+
+图标源 PNG 使用英文文件名: `storage.png`(SD 存储)、`satellite.png`(状态栏卫星)、`map_location.png`(地图定位)、`settings.png`(设置)、`compass.png`(指南针)、`battery_info.png`(电池信息)、`bicycle.png`(自行车)、`brightness.png`(亮度)、`clock.png`(时钟)、`gyroscope.png`(陀螺仪)、`system_info.png`(系统信息)、`start.png`/`pause.png`/`stop.png`(播放控制)、`battery.png`(状态栏横向电池)。转换规则统一为"完整源画布等比缩放到目标框": 不裁切透明留白、不拉伸, 主界面/SystemInfo 图标 FIT 36x36 生成原生 ARGB8888 (带透明留白的图标轮廓自然变小, 例如指南针/电池信息/自行车/陀螺仪/系统信息); `satellite` FIT 18x18 得到 18x17; `battery` 从 436x256 源图 FIT 36x36 得到 36x21 横向图标。`start` 是双色图(灰圆底 + 白色三角), 用亮度*alpha 编码为灰度墨迹遮罩, 使其重着色后仍保留三角与圆底的对比; `pause`/`stop` 自带圆底/圆环, 与其他线稿一样使用 alpha 遮罩。旧的 `时间.png`/`闹钟.png`/`time_info`/`alarm` 资源已删除, 主界面时钟、SystemInfo RTC、LiveMap 时间行统一使用 `clock` 图标; `clock` 不再与 `time_info` 混用。状态栏已移除 SD 卡图标, 仅保留卫星 + 数量、时间、横向电池(电量从左向右填充, 充电时水平填充并闪烁) ; 资源池不含 `sd_card` 条目。

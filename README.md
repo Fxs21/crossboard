@@ -57,9 +57,11 @@ SIM_MAP_WGS84=0 ./sim/build/lvgl-sim
 # 模拟器开机亮度 (0..100, 默认 100)
 SIM_BRIGHTNESS=40 ./sim/build/lvgl-sim
 
-# 生成截图后退出, 同时检查圆屏内容是否越界
-SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=6500 ./sim/build/lvgl-sim
+# 生成截图后退出, 同时检查圆屏内容是否越界 (默认截图时已越过开机动画进入表盘)
+SIM_SHOT=/tmp/frame.ppm SIM_SHOT_DELAY=10500 ./sim/build/lvgl-sim
 ```
+
+Clock 页有 8 套表盘主题 (minimal, segment, analog, m5_classic, m5_simple, m5_big_number, m5_number_flow, dot_matrix): 在 Clock 页左右滑动切换上一套/下一套, 向上滑动返回主界面; 单击不再退出 Clock.
 
 模拟器默认提供模拟的 GPS、IMU、MAG 和电池数据用于 UI 验证; `SIM_POWER_MODE`, `SIM_IMU_MODE`, `SIM_MAG_MODE` 可固定或关闭对应数据. 存储卡片读取主机根文件系统; RTC 使用主机系统时间. 地图页从 `SIM_MAP_DIR` 读取 LVGL 二进制瓦片 (`<level>/<tileX>/<tileY>.bin`, RGB565 + LZ4), 默认目录为仓库根目录的 `map/wuhan-level18`, 默认按 WGS84 坐标处理; PNG 到 `.bin` 的原地转换见 `tools/convert_map_png_to_bin.py` 和 `docs/app/map-tiles.md`. 目录不存在时仍可运行, 地图区域显示白底并记录警告. 地图铺满整个屏幕, 右侧 `+ / -` 按钮通过触屏/鼠标切换 12..18 级, 底部条左侧 Home 按钮返回 Dialplate, 右侧显示速度/里程/时间, 地图进入使用与全局一致的 500 ms 上滑动画. 地图瓦片文件较大, 不入库.
 
