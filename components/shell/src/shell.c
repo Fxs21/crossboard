@@ -11,8 +11,8 @@
 #include "shell_internal.h"
 #include "shell.h"
 
-#define TAG "shell"
-#define SHELL_ROOT_PATH "/"
+#define TAG              "shell"
+#define SHELL_ROOT_PATH  "/"
 #define SHELL_MAX_MOUNTS 8
 
 typedef enum {
@@ -29,9 +29,9 @@ typedef struct {
 } shell_runtime_t;
 
 static shell_runtime_t shell_rt = {
-    .repl = NULL,
-    .state = SHELL_STATE_STOPPED,
-    .cwd_path = "/",
+    .repl        = NULL,
+    .state       = SHELL_STATE_STOPPED,
+    .cwd_path    = "/",
     .mount_paths = {{0}},
     .mount_count = 0,
 };
@@ -44,8 +44,9 @@ static void shell_copy_path(char *dst, size_t dst_size, const char *src)
     if (src == NULL) {
         src = SHELL_ROOT_PATH;
     }
-    strncpy(dst, src, dst_size - 1);
-    dst[dst_size - 1] = '\0';
+    size_t len = strnlen(src, dst_size - 1);
+    memcpy(dst, src, len);
+    dst[len] = '\0';
 }
 
 static esp_err_t destroy_repl(void)
@@ -81,15 +82,16 @@ static esp_err_t shell_normalize_mount_path(const char *mount_path, char *path_o
 {
     ESP_RETURN_ON_FALSE(mount_path != NULL, ESP_ERR_INVALID_ARG, TAG, "mount path is null");
     ESP_RETURN_ON_FALSE(path_out != NULL, ESP_ERR_INVALID_ARG, TAG, "out path is null");
-    ESP_RETURN_ON_FALSE(mount_path[0] == '/', ESP_ERR_INVALID_ARG, TAG, "mount path must be absolute");
+    ESP_RETURN_ON_FALSE(mount_path[0] == '/', ESP_ERR_INVALID_ARG, TAG,
+                        "mount path must be absolute");
     return shell_path_resolve(SHELL_ROOT_PATH, mount_path, path_out, size_out);
 }
 
 shell_cfg_t shell_default_config(void)
 {
     const shell_cfg_t cfg = {
-        .prompt = "$",
-        .initial_path = SHELL_ROOT_PATH,
+        .prompt              = "$",
+        .initial_path        = SHELL_ROOT_PATH,
         .enable_bsp_commands = false,
     };
     return cfg;
@@ -98,13 +100,14 @@ shell_cfg_t shell_default_config(void)
 static esp_err_t create_repl(const char *prompt)
 {
     esp_console_repl_config_t repl_cfg = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
-    repl_cfg.prompt = prompt;
+    repl_cfg.prompt                    = prompt;
 
 #if CONFIG_ESP_CONSOLE_UART_DEFAULT || CONFIG_ESP_CONSOLE_UART_CUSTOM
     esp_console_dev_uart_config_t dev_cfg = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
     return esp_console_new_repl_uart(&dev_cfg, &repl_cfg, &shell_rt.repl);
 #elif CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
-    esp_console_dev_usb_serial_jtag_config_t dev_cfg = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
+    esp_console_dev_usb_serial_jtag_config_t dev_cfg =
+        ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
     return esp_console_new_repl_usb_serial_jtag(&dev_cfg, &repl_cfg, &shell_rt.repl);
 #elif CONFIG_ESP_CONSOLE_USB_CDC
     esp_console_dev_usb_cdc_config_t dev_cfg = ESP_CONSOLE_DEV_CDC_CONFIG_DEFAULT();
@@ -117,7 +120,8 @@ static esp_err_t create_repl(const char *prompt)
 
 esp_err_t shell_init(const shell_cfg_t *cfg)
 {
-    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG, "shell already initialized");
+    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG,
+                        "shell already initialized");
 
     shell_cfg_t local_cfg = shell_default_config();
     if (cfg != NULL) {
@@ -131,7 +135,8 @@ esp_err_t shell_init(const shell_cfg_t *cfg)
     }
 
     char initial_path[SHELL_PATH_MAX] = {0};
-    esp_err_t ret = shell_path_resolve(SHELL_ROOT_PATH, local_cfg.initial_path, initial_path, sizeof(initial_path));
+    esp_err_t ret = shell_path_resolve(SHELL_ROOT_PATH, local_cfg.initial_path, initial_path,
+                                       sizeof(initial_path));
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "invalid initial path '%s', fallback to /", local_cfg.initial_path);
         shell_copy_path(initial_path, sizeof(initial_path), SHELL_ROOT_PATH);
@@ -140,7 +145,8 @@ esp_err_t shell_init(const shell_cfg_t *cfg)
     if (!shell_path_is_root(initial_path)) {
         struct stat st = {0};
         if (stat(initial_path, &st) != 0) {
-            ESP_LOGW(TAG, "initial path '%s' unavailable (errno=%d), fallback to /", initial_path, errno);
+            ESP_LOGW(TAG, "initial path '%s' unavailable (errno=%d), fallback to /", initial_path,
+                     errno);
             shell_copy_path(initial_path, sizeof(initial_path), SHELL_ROOT_PATH);
         } else if (!S_ISDIR(st.st_mode)) {
             ESP_LOGW(TAG, "initial path '%s' is not directory, fallback to /", initial_path);
@@ -191,7 +197,8 @@ esp_err_t shell_init(const shell_cfg_t *cfg)
 
 esp_err_t shell_deinit(void)
 {
-    ESP_RETURN_ON_FALSE(shell_rt.state != SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG, "shell is not initialized");
+    ESP_RETURN_ON_FALSE(shell_rt.state != SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG,
+                        "shell is not initialized");
     esp_err_t first_err = ESP_OK;
 
     if (shell_rt.state == SHELL_STATE_RUNNING && shell_rt.repl != NULL) {
@@ -212,9 +219,9 @@ esp_err_t shell_deinit(void)
     }
 
     shell_rt = (shell_runtime_t){
-        .repl = NULL,
-        .state = SHELL_STATE_STOPPED,
-        .cwd_path = "/",
+        .repl        = NULL,
+        .state       = SHELL_STATE_STOPPED,
+        .cwd_path    = "/",
         .mount_paths = {{0}},
         .mount_count = 0,
     };
@@ -228,7 +235,8 @@ const char *shell_get_cwd(void)
 
 esp_err_t shell_set_cwd(const char *path)
 {
-    ESP_RETURN_ON_FALSE(shell_rt.state != SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG, "shell is not initialized");
+    ESP_RETURN_ON_FALSE(shell_rt.state != SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG,
+                        "shell is not initialized");
     ESP_RETURN_ON_FALSE(path != NULL, ESP_ERR_INVALID_ARG, TAG, "path is null");
 
     char resolved[SHELL_PATH_MAX] = {0};
@@ -254,31 +262,38 @@ esp_err_t shell_set_cwd(const char *path)
 
 esp_err_t shell_mount_add(const char *mount_path)
 {
-    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG, "mount table is read-only after init");
+    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG,
+                        "mount table is read-only after init");
 
     char normalized[SHELL_PATH_MAX] = {0};
-    ESP_RETURN_ON_ERROR(shell_normalize_mount_path(mount_path, normalized, sizeof(normalized)),
-                        TAG, "normalize mount path failed");
-    ESP_RETURN_ON_FALSE(!shell_path_is_root(normalized), ESP_ERR_INVALID_ARG, TAG, "root path is reserved");
+    ESP_RETURN_ON_ERROR(shell_normalize_mount_path(mount_path, normalized, sizeof(normalized)), TAG,
+                        "normalize mount path failed");
+    ESP_RETURN_ON_FALSE(!shell_path_is_root(normalized), ESP_ERR_INVALID_ARG, TAG,
+                        "root path is reserved");
 
     if (shell_find_mount_index(normalized) >= 0) {
         return ESP_OK;
     }
-    ESP_RETURN_ON_FALSE(shell_rt.mount_count < SHELL_MAX_MOUNTS, ESP_ERR_NO_MEM, TAG, "mount table is full");
+    ESP_RETURN_ON_FALSE(shell_rt.mount_count < SHELL_MAX_MOUNTS, ESP_ERR_NO_MEM, TAG,
+                        "mount table is full");
 
-    strncpy(shell_rt.mount_paths[shell_rt.mount_count], normalized, sizeof(shell_rt.mount_paths[shell_rt.mount_count]) - 1);
-    shell_rt.mount_paths[shell_rt.mount_count][sizeof(shell_rt.mount_paths[shell_rt.mount_count]) - 1] = '\0';
+    char *mount_dst             = shell_rt.mount_paths[shell_rt.mount_count];
+    const size_t mount_dst_size = sizeof(shell_rt.mount_paths[shell_rt.mount_count]);
+    const size_t mount_len      = strnlen(normalized, mount_dst_size - 1);
+    memcpy(mount_dst, normalized, mount_len);
+    mount_dst[mount_len] = '\0';
     shell_rt.mount_count++;
     return ESP_OK;
 }
 
 esp_err_t shell_mount_remove(const char *mount_path)
 {
-    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG, "mount table is read-only after init");
+    ESP_RETURN_ON_FALSE(shell_rt.state == SHELL_STATE_STOPPED, ESP_ERR_INVALID_STATE, TAG,
+                        "mount table is read-only after init");
 
     char normalized[SHELL_PATH_MAX] = {0};
-    ESP_RETURN_ON_ERROR(shell_normalize_mount_path(mount_path, normalized, sizeof(normalized)),
-                        TAG, "normalize mount path failed");
+    ESP_RETURN_ON_ERROR(shell_normalize_mount_path(mount_path, normalized, sizeof(normalized)), TAG,
+                        "normalize mount path failed");
 
     int index = shell_find_mount_index(normalized);
     if (index < 0) {
@@ -287,10 +302,12 @@ esp_err_t shell_mount_remove(const char *mount_path)
 
     size_t i = (size_t)index;
     while ((i + 1) < shell_rt.mount_count) {
-        memcpy(shell_rt.mount_paths[i], shell_rt.mount_paths[i + 1], sizeof(shell_rt.mount_paths[i]));
+        memcpy(shell_rt.mount_paths[i], shell_rt.mount_paths[i + 1],
+               sizeof(shell_rt.mount_paths[i]));
         i++;
     }
-    memset(shell_rt.mount_paths[shell_rt.mount_count - 1], 0, sizeof(shell_rt.mount_paths[shell_rt.mount_count - 1]));
+    memset(shell_rt.mount_paths[shell_rt.mount_count - 1], 0,
+           sizeof(shell_rt.mount_paths[shell_rt.mount_count - 1]));
     shell_rt.mount_count--;
     return ESP_OK;
 }
