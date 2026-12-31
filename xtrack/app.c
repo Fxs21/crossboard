@@ -11,9 +11,11 @@
 #include "data_proc/data_proc.h"
 #include "pages/startup/startup_page.h"
 #include "pages/dialplate/dialplate_page.h"
+#include "pages/clock/clock_page.h"
 #include "pages/system_infos/system_infos_page.h"
 #include "pages/livemap/livemap_page.h"
 #include "pages/brightness/brightness_page.h"
+#include "pages/settings/settings_page.h"
 #include "pages/status_bar/status_bar.h"
 #include "resource/resource_pool.h"
 #include "log.h"
@@ -69,6 +71,10 @@ bool app_init(void)
     page_dialplate_init(&dialplate);
     pm_install(&g_pm, &dialplate.base);
 
+    static page_clock_t clock;
+    page_clock_init(&clock);
+    pm_install(&g_pm, &clock.base);
+
     static page_system_infos_t sysinfo;
     page_system_infos_init(&sysinfo);
     pm_install(&g_pm, &sysinfo.base);
@@ -80,6 +86,10 @@ bool app_init(void)
     static page_brightness_t brightness;
     page_brightness_init(&brightness);
     pm_install(&g_pm, &brightness.base);
+
+    static page_settings_t settings;
+    page_settings_init(&settings);
+    pm_install(&g_pm, &settings.base);
 
     pm_push(&g_pm, "Startup", NULL);
     return true;

@@ -38,6 +38,16 @@ set(XTRACK_APP_SRCS
 
     "${XTRACK_APP_DIR}/pages/brightness/brightness_page.c"
     "${XTRACK_APP_DIR}/pages/brightness/brightness_view.c"
+    "${XTRACK_APP_DIR}/pages/clock/clock_page.c"
+    "${XTRACK_APP_DIR}/pages/clock/clock_view.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_analog.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_dot_matrix.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_m5_big_number.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_m5_classic.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_m5_number_flow.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_m5_simple.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_minimal.c"
+    "${XTRACK_APP_DIR}/pages/clock/themes/clock_theme_segment.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_model.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_page.c"
     "${XTRACK_APP_DIR}/pages/dialplate/dialplate_view.c"
@@ -49,11 +59,14 @@ set(XTRACK_APP_SRCS
     "${XTRACK_APP_DIR}/pages/startup/startup_page.c"
     "${XTRACK_APP_DIR}/pages/startup/startup_view.c"
     "${XTRACK_APP_DIR}/pages/status_bar/status_bar.c"
+    "${XTRACK_APP_DIR}/pages/settings/settings_page.c"
     "${XTRACK_APP_DIR}/pages/system_infos/system_infos_model.c"
     "${XTRACK_APP_DIR}/pages/system_infos/system_infos_page.c"
     "${XTRACK_APP_DIR}/pages/system_infos/system_infos_view.c"
 
     "${XTRACK_APP_DIR}/resource/resource_pool.c"
+    "${XTRACK_APP_DIR}/resource/anim/welcome_anim.c"
+    "${XTRACK_APP_DIR}/resource/anim/welcome_anim_resource.c"
 
     "${XTRACK_APP_DIR}/utils/ds/vector.c"
     "${XTRACK_APP_DIR}/utils/map_bin_decode.c"
@@ -68,6 +81,11 @@ list(APPEND XTRACK_APP_SRCS ${XTRACK_APP_IMAGE_SRCS})
 file(GLOB XTRACK_APP_FONT_SRCS "${XTRACK_APP_DIR}/resource/font/*.c")
 list(APPEND XTRACK_APP_SRCS ${XTRACK_APP_FONT_SRCS})
 
+file(GLOB XTRACK_CLOCK_ASSET_SRCS
+    "${XTRACK_APP_DIR}/resource/clock/fonts/*.c"
+    "${XTRACK_APP_DIR}/resource/clock/images/*/*.c")
+list(APPEND XTRACK_APP_SRCS ${XTRACK_CLOCK_ASSET_SRCS})
+
 set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}"
     "${XTRACK_APP_DIR}/data_center"
@@ -75,12 +93,16 @@ set(XTRACK_APP_INCLUDE_DIRS
     "${XTRACK_APP_DIR}/hal"
     "${XTRACK_APP_DIR}/page_manager"
     "${XTRACK_APP_DIR}/pages/brightness"
+    "${XTRACK_APP_DIR}/pages/clock"
     "${XTRACK_APP_DIR}/pages/dialplate"
     "${XTRACK_APP_DIR}/pages/livemap"
+    "${XTRACK_APP_DIR}/pages/settings"
     "${XTRACK_APP_DIR}/pages/startup"
     "${XTRACK_APP_DIR}/pages/status_bar"
     "${XTRACK_APP_DIR}/pages/system_infos"
     "${XTRACK_APP_DIR}/resource"
+    "${XTRACK_APP_DIR}/resource/anim"
+    "${XTRACK_APP_DIR}/resource/clock"
     "${XTRACK_APP_DIR}/resource/font"
     "${XTRACK_APP_DIR}/resource/image"
     "${XTRACK_APP_DIR}/third_party"

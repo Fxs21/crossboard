@@ -2,13 +2,8 @@
  * @file  startup_page.h
  * @brief Startup splash page -- Presenter (wires View + Model)
  *
- * Shows an animated splash, then replaces itself with Dialplate.
+ * Plays the Welcome boot animation, then replaces itself with Dialplate.
  * No cache, no switch animation.
- *
- * Architecture (X-Track pattern):
- *   page_startup_t (Presenter)
- *     +-- startup_view_t  (pure UI)
- *     +-- startup_model_t (Account placeholder)
  */
 #pragma once
 
@@ -19,8 +14,11 @@
 typedef struct page_startup_t {
     page_t base;
 
-    startup_view_t view;   /**< Splash UI widgets */
-    startup_model_t model; /**< Data layer placeholder */
+    lv_timer_t *play_timer;     /**< Repeating frame timer during Welcome playback */
+    lv_timer_t *fallback_timer; /**< One-shot timer when Welcome resources are unavailable */
+    bool is_replay;             /**< Opened from the home page: pop back instead of replacing */
+    startup_view_t view;        /**< Welcome UI widgets and frame decoder */
+    startup_model_t model;      /**< Data layer placeholder */
 } page_startup_t;
 
 /** Initialise the startup page (Presenter) */
