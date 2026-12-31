@@ -10,5 +10,5 @@ idf_component_register(SRCS "main.c"
                             "hal_storage.c"
                             "hal_thread.c"
                     INCLUDE_DIRS "."
-                    PRIV_REQUIRES bsp xtrack
+                    PRIV_REQUIRES bsp xtrack esp_timer
                     WHOLE_ARCHIVE)
